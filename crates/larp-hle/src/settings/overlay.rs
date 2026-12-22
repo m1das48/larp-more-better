@@ -247,7 +247,31 @@ fn link(id: SettingId) -> Link {
         | SettingId::FrameWarpWithFg
         | SettingId::WaterDisturberOrder => Link::Canon,
         SettingId::GraphicsPreset => Link::Template,
-        SettingId::RawTweaks => Link::Session,
+        SettingId::RawTweaks
+        | SettingId::MusaToneMapPeakNits
+        | SettingId::MusaToneMapGameNits
+        | SettingId::MusaToneMapUINits
+        | SettingId::MusaToneMapType
+        | SettingId::MusaToneMapGamutTarget
+        | SettingId::MusaColorGradeExposure
+        | SettingId::MusaColorGradeHighlightIntensity
+        | SettingId::MusaColorGradeHighlightDefinition
+        | SettingId::MusaColorGradeShadowBrightness
+        | SettingId::MusaColorGradeShadowSoftness
+        | SettingId::MusaColorGradeContrast
+        | SettingId::MusaColorGradeSaturation
+        | SettingId::MusaColorGradeBlowout
+        | SettingId::MusaColorGradeDeepShadow
+        | SettingId::MusaColorGradeStrength
+        | SettingId::MusaColorGradeScotopicShiftStrength
+        | SettingId::MusaLocalExposureShadowContrast
+        | SettingId::MusaLocalExposureHighlightContrast
+        | SettingId::MusaLocalExposureDetailContrast
+        | SettingId::MusaFxBloomStrength
+        | SettingId::MusaFxLensFlareStrength
+        | SettingId::MusaFxDynamicGradientStrength
+        | SettingId::MusaFxVignetteStrength
+        => Link::Session,
         SettingId::RawAmbientLightingQuality
         | SettingId::RawDesiredFps
         | SettingId::RawGlobalIlluminationQuality
@@ -700,6 +724,10 @@ fn profile_index(profile: crate::modules::gameinput::mouse::Profile) -> u16 {
 }
 
 pub(super) fn apply(s: &mut State, id: SettingId, v: u16) -> Result<Takes, HostError> {
+    if let Some(i) = id.musa_index() {
+        if !larp_gpu::musa::set(i, v) { return Err(HostError::Rejected); }
+        return Ok(Takes::Now);
+    }
     if fixed(s, id) {
         return Err(HostError::Rejected);
     }
@@ -913,6 +941,7 @@ impl StartupSwitches {
 }
 
 pub(super) fn shown(s: &State, id: SettingId) -> Option<u16> {
+    if let Some(i) = id.musa_index() { return Some(larp_gpu::musa::get(i)); }
     let index = |i: usize| u16::try_from(i).ok();
     match link(id) {
         Link::Opt { key, picks } => shown_opt(s, id, key, picks),
@@ -1363,6 +1392,12 @@ impl OverlayHost for OverlaySettings {
     }
 
     fn persist_setting(&mut self, id: SettingId, value: u16) -> Result<(), HostError> {
+        if id.musa_index().is_some() {
+            return larp_gpu::musa::save().map_err(|e| {
+                tracing::warn!(%e, "RenoDX settings write failed");
+                HostError::Io
+            });
+        }
         let lmb = lmb_config::active_path();
         if let Some(lmb) = lmb {
             let staged = {

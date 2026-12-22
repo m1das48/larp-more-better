@@ -360,7 +360,7 @@ pub fn open() -> Result<(), String> {
 /// shader is the translation's, to tell a fault that goes with a
 /// replacement from one that does not without moving the folder.
 pub(crate) fn switched_off() -> bool {
-    std::env::var("LARP_SHADER_REPLACE").is_ok_and(|v| off_value(&v))
+    !crate::musa::active() && std::env::var("LARP_SHADER_REPLACE").is_ok_and(|v| off_value(&v))
 }
 
 /// Whether a `LARP_SHADER_REPLACE` value is an off value: `0`, `off` or
@@ -469,6 +469,7 @@ pub(super) fn missing_wide_variants() -> usize {
 /// [`switched_off`]), else the
 /// first that exists of [`candidates`].
 fn folder() -> Result<Option<PathBuf>, String> {
+    if crate::musa::active() { return Ok(Some(crate::musa::directory())); }
     if let Some(dir) = std::env::var_os("LARP_SHADER_REPLACE").as_deref().and_then(named_folder) {
         return Ok(Some(dir));
     }
@@ -538,6 +539,18 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
         larp_shader::emit::hdr_join::cache_tag,
     )?;
     REFUSED.fetch_add(refused, Relaxed);
+    if crate::musa::active() {
+        for &(hash,stage) in crate::musa::PROGRAMS {
+            let Some(file)=files.get(&(hash.to_string(), stage)) else {
+                return Err(format!("Missing RenoDX shader {hash}.{stage}"));
+            };
+            if file.wide.is_none() {return Err(format!("Missing wide RenoDX shader {hash}.{stage}"));}
+        }
+        if refused!=0 || files.len()!=crate::musa::PROGRAMS.len() {
+            return Err("Invalid RenoDX shader directory".into());
+        }
+        tracing::info!("RenoDX Musa 54d71c9: 37 shader pairs loaded");
+    }
     Ok(files)
 }
 
@@ -1218,7 +1231,7 @@ pub fn layer_constants(hash: &str) -> bool {
 fn declared(host: &HostShader, b: &Binding, register: u32) -> bool {
     let root = |slots: &[u8]| b.space == ROOT_CBV_SPACE && u8::try_from(register).is_ok_and(|r| slots.contains(&r));
     if layer_constants_binding(b) {
-        return register == crate::tonemap::LAYER_CONSTANTS_REGISTER;
+        return register == if crate::musa::active() { 0 } else { crate::tonemap::LAYER_CONSTANTS_REGISTER };
     }
     match b.kind {
         2 => {
@@ -1763,6 +1776,7 @@ fn apply_file<'a>(hash: &str, stage: &str, host: &mut HostShader, file: &'a File
         );
         return None;
     }
+    if crate::musa::active() { tracing::info!(hash,stage,"RenoDX Musa replacement accepted"); }
     *host = with;
     host.store_provenance = code.store_provenance.clone();
     settle_tables(code, host);

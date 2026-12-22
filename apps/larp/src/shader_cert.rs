@@ -257,6 +257,9 @@ fn manifest(
     // Initialize D3D12 host and capture exact build/host_profile digests.
     let build = *larp_gpu::shader_cache::build();
     let host_profile_digest = *larp_gpu::shader_cache::host_profile();
+    if std::env::var("LARP_VERIFY_MUSA").as_deref() == Ok("1") {
+        larp_gpu::pipeline::verify_musa(&containers).map_err(anyhow::Error::msg)?;
+    }
 
     let jobs: Vec<(usize, bool)> = containers
         .iter()

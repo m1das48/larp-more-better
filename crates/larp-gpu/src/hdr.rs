@@ -40,6 +40,10 @@ fn settings() -> &'static Settings {
             get("LARP_NO_VIGNETTE").as_deref(),
             get("LARP_HDR_VIGNETTE").as_deref(),
         );
+        if crate::musa::active() {
+            larp_shader::emit::hdr_join::set(false, false);
+            return Settings { output: settings.output, tonemap: false, join: false, vignette_off: false, vignette_hook: false };
+        }
         let vignette_hook = vignette_hook(settings.vignette_off, get("LARP_VIGNETTE_RUNTIME").as_deref());
         larp_shader::emit::hdr_join::set(settings.join, vignette_hook);
         Settings { vignette_hook, ..settings }
@@ -265,6 +269,12 @@ pub(crate) fn pq_word([r, g, b]: [u8; 3], white: f32) -> u32 {
 /// The display to go by: the first output (of any card) in HDR, else the
 /// first. Only card 0's first output was asked, so a second monitor in HDR,
 /// or a monitor on the CPU's graphics, left HDR off.
+pub(crate) fn musa_display() -> Option<(f32, [[f32; 2]; 3])> {
+    let d = output_desc()?;
+    (d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)
+        .then_some((d.MaxLuminance, [d.RedPrimary, d.GreenPrimary, d.BluePrimary]))
+}
+
 fn output_desc() -> Option<DXGI_OUTPUT_DESC1> {
     let mut all = Vec::new();
     // SAFETY: DXGI calls on interfaces we own.

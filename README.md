@@ -1,3 +1,9 @@
+# Musa's HDR mod for LMB v0.8.1
+
+[Build and setup guide](musa/README.md) for this fork of LMB with [Musa's RenoDX HDR mod](https://github.com/mqhaji/renodx/tree/54d71c95d016e6c7d35c4f35542fec9c23d94b38/src/games/gta6). Includes 37 shader replacements and 23 F10 settings. No ReShade required. The upstream downloads below contain stock LMB.
+
+---
+
 # larp-more-better v0.8.1
 
 General-purpose Windows x64 compatibility and translation runtime for Xbox Series (GDK) titles.

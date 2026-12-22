@@ -1,4 +1,8 @@
 use larp_settings_core::pipeline::FgBackend;
+#[path = "musa_options.rs"]
+mod musa_options;
+#[path = "../../larp-gpu/src/musa_config.rs"]
+mod musa_config;
 
 // larp-game owns the option definitions. Compile its data here without adding a
 // package dependency, so both settings surfaces use the same choices and timing.
@@ -281,9 +285,32 @@ pub enum SettingId {
     HdrGradeHueCorrection,
     HdrRenodxUpgrade,
     MotionBlurScale,
+    MusaToneMapPeakNits,
+    MusaToneMapGameNits,
+    MusaToneMapUINits,
+    MusaToneMapType,
+    MusaToneMapGamutTarget,
+    MusaColorGradeExposure,
+    MusaColorGradeHighlightIntensity,
+    MusaColorGradeHighlightDefinition,
+    MusaColorGradeShadowBrightness,
+    MusaColorGradeShadowSoftness,
+    MusaColorGradeContrast,
+    MusaColorGradeSaturation,
+    MusaColorGradeBlowout,
+    MusaColorGradeDeepShadow,
+    MusaColorGradeStrength,
+    MusaColorGradeScotopicShiftStrength,
+    MusaLocalExposureShadowContrast,
+    MusaLocalExposureHighlightContrast,
+    MusaLocalExposureDetailContrast,
+    MusaFxBloomStrength,
+    MusaFxLensFlareStrength,
+    MusaFxDynamicGradientStrength,
+    MusaFxVignetteStrength,
 }
 
-pub const SETTING_COUNT: usize = 203;
+pub const SETTING_COUNT: usize = 226;
 
 impl SettingId {
     pub const ALL: [SettingId; SETTING_COUNT] = [
@@ -490,6 +517,29 @@ impl SettingId {
         SettingId::HdrGradeHueCorrection,
         SettingId::HdrRenodxUpgrade,
         SettingId::MotionBlurScale,
+        SettingId::MusaToneMapPeakNits,
+        SettingId::MusaToneMapGameNits,
+        SettingId::MusaToneMapUINits,
+        SettingId::MusaToneMapType,
+        SettingId::MusaToneMapGamutTarget,
+        SettingId::MusaColorGradeExposure,
+        SettingId::MusaColorGradeHighlightIntensity,
+        SettingId::MusaColorGradeHighlightDefinition,
+        SettingId::MusaColorGradeShadowBrightness,
+        SettingId::MusaColorGradeShadowSoftness,
+        SettingId::MusaColorGradeContrast,
+        SettingId::MusaColorGradeSaturation,
+        SettingId::MusaColorGradeBlowout,
+        SettingId::MusaColorGradeDeepShadow,
+        SettingId::MusaColorGradeStrength,
+        SettingId::MusaColorGradeScotopicShiftStrength,
+        SettingId::MusaLocalExposureShadowContrast,
+        SettingId::MusaLocalExposureHighlightContrast,
+        SettingId::MusaLocalExposureDetailContrast,
+        SettingId::MusaFxBloomStrength,
+        SettingId::MusaFxLensFlareStrength,
+        SettingId::MusaFxDynamicGradientStrength,
+        SettingId::MusaFxVignetteStrength,
     ];
 
     pub const fn index(self) -> usize {
@@ -538,7 +588,17 @@ impl SettingId {
         }
     }
 
+    pub fn musa_index(self) -> Option<usize> {
+        let index = self.index().checked_sub(Self::MusaToneMapPeakNits.index())?;
+        (index < 23).then_some(index)
+    }
+
     pub fn listed(self) -> bool {
+        if self.musa_index().is_some() { return musa_config::active(); }
+        if musa_config::active() && (matches!(self, Self::HdrTonemap | Self::HdrPeak | Self::HdrBrightness | Self::HdrPaperWhite | Self::Vignette)
+            || (Self::HdrExposure.index()..=Self::HdrRenodxUpgrade.index()).contains(&self.index())) {
+            return false;
+        }
         !UNLISTED.contains(&self)
     }
 
@@ -2993,6 +3053,259 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
             "Changes apply straight away.",
         ],
     },
+    SettingSpec {
+        id: SettingId::MusaToneMapPeakNits,
+        label: "RenoDX Peak Brightness",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PEAK,
+        default: 0,
+        blurb: ["Peak white in nits. Auto uses the HDR display.", "Falls back to 1000 nits."],
+    },
+    SettingSpec {
+        id: SettingId::MusaToneMapGameNits,
+        label: "RenoDX Game Brightness",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::NITS,
+        default: 155,
+        blurb: ["Sets game diffuse white in nits.", "Controls scene brightness."],
+    },
+    SettingSpec {
+        id: SettingId::MusaToneMapUINits,
+        label: "RenoDX UI Brightness",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::NITS,
+        default: 155,
+        blurb: ["Sets interface white in nits.", "Controls menus independently."],
+    },
+    SettingSpec {
+        id: SettingId::MusaToneMapType,
+        label: "RenoDX Tone Mapper",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Choice,
+        options: musa_options::MODE,
+        default: 2,
+        blurb: ["Select the full RenoDX rendering path.", "SDR targets gamma 2.4."],
+    },
+    SettingSpec {
+        id: SettingId::MusaToneMapGamutTarget,
+        label: "RenoDX Gamut Target",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Choice,
+        options: musa_options::GAMUT,
+        default: 0,
+        blurb: ["PhotocurrentDRT gamut compression target.", "Auto uses display primaries or BT.2020."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeExposure,
+        label: "RenoDX Exposure",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::EXPOSURE,
+        default: 100,
+        blurb: ["Scales the scene before tone mapping.", "1.00 is the original exposure."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeHighlightIntensity,
+        label: "RenoDX Highlight Intensity",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Brightens or darkens highlights.", "50 uses the original curve."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeHighlightDefinition,
+        label: "RenoDX Highlight Definition",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Controls contrast in bright areas.", "PhotocurrentDRT only."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeShadowBrightness,
+        label: "RenoDX Shadow Brightness",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Brightens or darkens the shadows.", "50 uses the original curve."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeShadowSoftness,
+        label: "RenoDX Shadow Softness",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Higher values soften the darker shadows.", "PhotocurrentDRT only."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeContrast,
+        label: "RenoDX Contrast",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Adjusts contrast around mid grey.", "50 uses the original curve."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeSaturation,
+        label: "RenoDX Saturation",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 50,
+        blurb: ["Adjusts color saturation.", "50 uses the original curve."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeBlowout,
+        label: "RenoDX Blowout",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 0,
+        blurb: ["Fades bright highlights toward white.", "PhotocurrentDRT only."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeDeepShadow,
+        label: "RenoDX Deep Shadow",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 0,
+        blurb: ["Controls the deepest shadows.", "PhotocurrentDRT only."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeStrength,
+        label: "RenoDX Scene Grading",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of the scene color grade.", "100 keeps the full grade."],
+    },
+    SettingSpec {
+        id: SettingId::MusaColorGradeScotopicShiftStrength,
+        label: "RenoDX Scotopic Shift",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of the low-light color shift.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaLocalExposureShadowContrast,
+        label: "RenoDX Shadow Contrast",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Local exposure contrast in shadows.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaLocalExposureHighlightContrast,
+        label: "RenoDX Highlight Contrast",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Local exposure contrast in highlights.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaLocalExposureDetailContrast,
+        label: "RenoDX Detail Contrast",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Local exposure detail contrast.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaFxBloomStrength,
+        label: "RenoDX Bloom",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of bloom around bright objects.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaFxLensFlareStrength,
+        label: "RenoDX Lens Flares",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of lens flares.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaFxDynamicGradientStrength,
+        label: "RenoDX Dynamic Gradient",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of dynamic color gradients.", "100 keeps the original effect."],
+    },
+    SettingSpec {
+        id: SettingId::MusaFxVignetteStrength,
+        label: "RenoDX Vignette",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: musa_options::PERCENT,
+        default: 100,
+        blurb: ["Strength of darkening near the edges.", "100 keeps the original effect."],
+    },
 ];
 
 /// Returns `Some(reason)` when a row does not apply to the currently active upscaler
@@ -3013,6 +3326,16 @@ pub fn rr_controls(settings: &Settings, id: SettingId) -> bool {
 }
 
 pub fn row_disabled_reason(settings: &Settings, id: SettingId) -> Option<&'static str> {
+    if let Some(i) = id.musa_index() {
+        let mode = settings.known(SettingId::MusaToneMapType).unwrap_or(2);
+        return match i {
+            0 if mode == 4 => Some("HDR only"),
+            0..=2 if mode == 0 => Some("Vanilla"),
+            4 | 7 | 9 | 12 | 13 if mode != 2 => Some("PhotocurrentDRT only"),
+            6 | 8 | 10 | 11 if !matches!(mode, 2 | 3) => Some("PhotocurrentDRT or PsychoV"),
+            _ => None,
+        };
+    }
     let upscaler = settings.known(SettingId::Upscaler);
     match id {
         SettingId::RrMode if !rr_active(settings) => Some("Needs DLSS RR"),
@@ -3292,7 +3615,7 @@ mod tests {
             }
         }
         let listed: usize = Tab::ALL.into_iter().map(|tab| Rows::for_tab(tab, true).len()).sum();
-        assert_eq!(listed, SETTING_COUNT - UNLISTED.len());
+        assert_eq!(listed, SettingId::ALL.into_iter().filter(|id| id.listed()).count());
         assert!(Rows::for_tab(Tab::Graphics, false).as_slice().contains(&SettingId::StreamlineFg));
         assert!(Rows::for_tab(Tab::Graphics, false).as_slice().contains(&SettingId::RtQuality));
         assert!(Rows::for_tab(Tab::Graphics, true).as_slice().contains(&SettingId::RrMode));
@@ -3489,12 +3812,15 @@ mod tests {
                     .filter(|s| s.home == tab)
                     .filter(|s| advanced || !s.advanced)
                     .map(|s| s.id)
-                    .filter(|id| !hidden.contains(id))
+                    .filter(|id| id.listed())
                     .collect();
                 assert_eq!(Rows::for_tab(tab, advanced).as_slice(), expected.as_slice(), "{tab:?} {advanced}");
             }
         }
-        assert!(SettingId::ALL.into_iter().filter(|&id| !id.listed()).eq(hidden));
+        assert!(hidden.into_iter().all(|id| !id.listed()));
+        let musa = Rows::for_tab(Tab::DisplayHdr, false);
+        assert_eq!(musa.as_slice().iter().filter(|id| id.musa_index().is_some()).count(),
+            if musa_config::active() {23} else {0});
         for query in ["RR ray tracing blend", "rr_rt_blend"] {
             assert!(!Rows::search(query, true).as_slice().contains(&SettingId::RrRtBlend));
         }
