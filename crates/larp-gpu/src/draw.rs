@@ -6862,13 +6862,16 @@ impl State {
                 }
             }
             if let Some(param) = stage.layer_constants {
-                let values = if crate::musa::active() {
+                let (musa, stock);
+                let values: &[u32] = if crate::musa::active() {
                     crate::musa::note_pass(&stage.shader.hash);
-                    crate::musa::constants()
+                    musa = crate::musa::constants();
+                    &musa
                 } else {
-                    crate::tonemap::constants()
+                    stock = crate::tonemap::constants();
+                    &stock
                 };
-                let bytes = std::mem::size_of_val(&values);
+                let bytes = std::mem::size_of_val(values);
                 let Some((gpu, mapped)) = list.scratch(bytes as u64) else {
                     once!("draw: dropped, no scratch space for the HDR layer CBV");
                     return false;

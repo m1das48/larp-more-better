@@ -1,18 +1,16 @@
-const KEYS: [&str; 23] = [
+const KEYS: [&str; 21] = [
     "ToneMapPeakNits",
     "ToneMapGameNits",
     "ToneMapUINits",
     "ToneMapType",
     "ToneMapGamutTarget",
     "ColorGradeExposure",
-    "ColorGradeHighlightIntensity",
-    "ColorGradeHighlightDefinition",
-    "ColorGradeShadowBrightness",
-    "ColorGradeShadowSoftness",
+    "ColorGradeHighlights",
+    "ColorGradeShadows",
     "ColorGradeContrast",
     "ColorGradeSaturation",
     "ColorGradeBlowout",
-    "ColorGradeDeepShadow",
+    "ColorGradeFlare",
     "ColorGradeStrength",
     "ColorGradeScotopicShiftStrength",
     "LocalExposureShadowContrast",
@@ -23,13 +21,12 @@ const KEYS: [&str; 23] = [
     "FxDynamicGradientStrength",
     "FxVignetteStrength",
 ];
-const DEFAULTS: [u16; 23] = [
-    0, 155, 155, 2, 0, 100, 50, 50, 50, 50, 50, 50, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100,
-    100,
+const DEFAULTS: [u16; 21] = [
+    0, 155, 155, 2, 0, 100, 50, 50, 50, 50, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100,
 ];
-const MAX_INDEX: [u16; 23] = [
+const MAX_INDEX: [u16; 21] = [
     9953, 452, 452, 4, 2, 200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
-    100, 100, 100, 100,
+    100, 100,
 ];
 use std::io;
 use std::path::PathBuf;
@@ -43,13 +40,19 @@ fn file() -> PathBuf {
     directory().with_file_name("renodx-musa.ini")
 }
 
-fn parse(text: &str) -> [u16; 23] {
+fn parse(text: &str) -> [u16; 21] {
     let mut result = DEFAULTS;
     for line in text.lines() {
         let Some((key, val)) = line.split_once('=') else {
             continue;
         };
-        let Some(i) = KEYS.iter().position(|k| *k == key.trim()) else {
+        let key = match key.trim() {
+            "ColorGradeHighlightIntensity" => "ColorGradeHighlights",
+            "ColorGradeShadowBrightness" => "ColorGradeShadows",
+            "ColorGradeDeepShadow" => "ColorGradeFlare",
+            name => name,
+        };
+        let Some(i) = KEYS.iter().position(|k| *k == key) else {
             continue;
         };
         let Ok(v) = val.trim().parse::<f32>() else {
@@ -72,15 +75,15 @@ fn parse(text: &str) -> [u16; 23] {
     }
     result
 }
-fn values() -> &'static RwLock<[u16; 23]> {
-    static VALUES: OnceLock<RwLock<[u16; 23]>> = OnceLock::new();
+fn values() -> &'static RwLock<[u16; 21]> {
+    static VALUES: OnceLock<RwLock<[u16; 21]>> = OnceLock::new();
     VALUES.get_or_init(|| RwLock::new(parse(&std::fs::read_to_string(file()).unwrap_or_default())))
 }
 pub fn get(i: usize) -> u16 {
     values().read().unwrap_or_else(|e| e.into_inner())[i]
 }
 pub fn set(i: usize, v: u16) -> bool {
-    if !active() || i >= 23 || v > MAX_INDEX[i] {
+    if !active() || i >= KEYS.len() || v > MAX_INDEX[i] {
         return false;
     }
     values().write().unwrap_or_else(|e| e.into_inner())[i] = v;
@@ -95,7 +98,7 @@ fn display_value(i: usize, v: u16) -> f32 {
         _ => n,
     }
 }
-fn serialize(v: &[u16; 23]) -> String {
+fn serialize(v: &[u16; 21]) -> String {
     let mut s = String::from("[RenoDX]\n");
     for (i, key) in KEYS.iter().enumerate() {
         s.push_str(&format!("{key}={}\n", display_value(i, v[i])));
@@ -111,8 +114,10 @@ pub fn save() -> io::Result<()> {
     std::fs::rename(tmp, file())
 }
 
-const FALLBACK: [f32; 6] = [0.708, 0.292, 0.170, 0.797, 0.131, 0.046];
-fn gamut(p: [[f32; 2]; 3]) -> [f32; 6] {
+#[path = "musa_gamut.rs"]
+mod matrices;
+use matrices::{BT2020, DISPLAY_P3, Pair};
+fn gamut(p: [[f32; 2]; 3]) -> Pair {
     let [[rx, ry], [gx, gy], [bx, by]] = p;
     if !p.iter().all(|[x, y]| *x > 0. && *y > 0. && x + y < 1.)
         || rx <= 0.5
@@ -123,7 +128,7 @@ fn gamut(p: [[f32; 2]; 3]) -> [f32; 6] {
         || by >= 0.2
         || ((gx - rx) * (by - ry) - (bx - rx) * (gy - ry)).abs() <= 0.1
     {
-        return FALLBACK;
+        return BT2020;
     }
     let mut result = [0.; 6];
     for (i, [x, y]) in p.into_iter().enumerate() {
@@ -138,28 +143,33 @@ fn gamut(p: [[f32; 2]; 3]) -> [f32; 6] {
         result[i * 2] = cx / (cx + cy + cz);
         result[i * 2 + 1] = cy / (cx + cy + cz);
     }
-    result
+    matrices::from_xy(result).unwrap_or(BT2020)
 }
-// Exact ShaderInjectData order in Musa 54d71c9. F10 indices are UI order.
-fn pack(v: [u16; 23], peak: f32, xy: [f32; 6]) -> [u32; 32] {
-    let mut out = [0f32; 32];
+
+// ShaderInjectData in Musa 7ce1086, b0 space50. F10 lists local exposure before effects.
+fn pack(v: [u16; 21], peak: f32, auto: Pair) -> [u32; 40] {
+    let mut out = [0f32; 40];
     for (i, dst) in [
-        0, 1, 2, 3, 22, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 20, 21, 15, 16, 17, 18,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 14, 15, 16, 17,
     ]
     .into_iter()
     .enumerate()
     {
-        out[dst] = display_value(i, v[i])
-            * match i {
-                6..=11 => 0.02,
-                12..=22 => 0.01,
-                _ => 1.,
-            };
+        let n = display_value(i, v[i]);
+        out[dst] = match i {
+            0 if v[0] == 0 => peak,
+            6..=8 => ((n - 50.) * 0.02).exp2(),
+            9 => n * 0.02,
+            10..=20 => n * 0.01,
+            _ => n,
+        };
     }
-    if v[0] == 0 {
-        out[0] = peak
-    }
-    out[24..30].copy_from_slice(&xy);
+    let matrices = match v[4] {
+        1 => DISPLAY_P3,
+        2 => BT2020,
+        _ => auto,
+    };
+    out[21..39].copy_from_slice(&matrices);
     out.map(f32::to_bits)
 }
 pub(crate) fn note_pass(hash: &str) {
@@ -173,21 +183,21 @@ pub(crate) fn note_pass(hash: &str) {
         }
     }
 }
-pub(crate) fn constants() -> [u32; 32] {
-    static DISPLAY: OnceLock<(f32, [f32; 6])> = OnceLock::new();
-    let (peak, xy) = DISPLAY.get_or_init(|| {
+pub(crate) fn constants() -> [u32; 40] {
+    static DISPLAY: OnceLock<(f32, Pair)> = OnceLock::new();
+    let (peak, matrices) = DISPLAY.get_or_init(|| {
         let d = crate::hdr::musa_display();
-        let xy = d.map(|(_, p)| gamut(p)).unwrap_or(FALLBACK);
+        let matrices = d.map(|(_, p)| gamut(p)).unwrap_or(BT2020);
         let peak = d
             .map(|(v, _)| v)
             .filter(|v| v.is_finite() && *v > 0.)
             .unwrap_or(1000.)
             .clamp(48., 10000.);
-        tracing::info!(peak, ?xy, "RenoDX Musa display");
-        (peak, xy)
+        tracing::info!(peak, ?matrices, "RenoDX Musa display");
+        (peak, matrices)
     });
     let v = *values().read().unwrap_or_else(|e| e.into_inner());
-    pack(v, *peak, *xy)
+    pack(v, *peak, *matrices)
 }
 
 #[cfg(test)]
@@ -195,23 +205,40 @@ mod tests {
     use super::*;
     #[test]
     fn musa_round_trip() {
-        for settings in [DEFAULTS, MAX_INDEX, [0; 23]] {
+        for settings in [DEFAULTS, MAX_INDEX, [0; 21]] {
             assert_eq!(parse(&serialize(&settings)), settings);
         }
         assert_eq!(parse("ToneMapPeakNits=NaN\nToneMapGameNits=9999"), DEFAULTS);
-        assert_eq!(gamut([[0.; 2]; 3]), FALLBACK);
+        assert_eq!(gamut([[0.; 2]; 3]), BT2020);
     }
     #[test]
     fn musa_buffer() {
         let mut v = DEFAULTS;
         v[4] = 2;
-        v[16] = 30;
-        v[22] = 70;
-        let p = pack(v, 450., FALLBACK).map(f32::from_bits);
-        assert_eq!(p[..5], [450., 203., 203., 2., 1.]);
-        assert_eq!(p[5..11], [1.; 6]);
-        assert_eq!(p[22], 2.);
-        assert!((p[18] - 0.7).abs() < 0.0001 && (p[19] - 0.3).abs() < 0.0001);
-        assert_eq!(p[24..30], FALLBACK);
+        v[14] = 30;
+        v[20] = 70;
+        let p = pack(v, 450., DISPLAY_P3).map(f32::from_bits);
+        assert_eq!(p[..6], [450., 203., 203., 2., 2., 1.]);
+        assert_eq!(p[6..10], [1.; 4]);
+        assert!((p[17] - 0.7).abs() < 0.0001 && (p[18] - 0.3).abs() < 0.0001);
+        assert_eq!(p[21..39], BT2020);
+        assert_eq!(p[39], 0.);
+        v[4] = 1;
+        v[6..9].copy_from_slice(&[0, 50, 100]);
+        let p = pack(v, 450., BT2020).map(f32::from_bits);
+        assert_eq!(p[6..9], [0.5, 1., 2.]);
+        assert_eq!(p[21..39], DISPLAY_P3);
+        assert_eq!(
+            pack(DEFAULTS, 450., DISPLAY_P3).map(f32::from_bits)[21..39],
+            DISPLAY_P3
+        );
+    }
+    #[test]
+    fn legacy_ini() {
+        let v = parse(
+            "ColorGradeHighlightIntensity=45\nColorGradeShadowBrightness=32\nColorGradeDeepShadow=75\nColorGradeShadowSoftness=7\nFxVignetteStrength=82",
+        );
+        assert_eq!([v[6], v[7], v[11], v[20]], [45, 32, 75, 82]);
+        assert_eq!(parse(&serialize(&v)), v);
     }
 }

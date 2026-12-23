@@ -16,8 +16,8 @@ fn all_controls() {
         .iter()
         .filter_map(|&id| id.musa_index().map(|i| (i, id)))
         .collect();
-    assert_eq!(list.len(), 23);
-    assert_eq!(Rows::search("RenoDX", false).len(), 23);
+    assert_eq!(list.len(), 21);
+    assert_eq!(Rows::search("RenoDX", false).len(), 21);
     for (n, (index, id)) in list.iter().copied().enumerate() {
         assert_eq!(n, index);
         assert_eq!(id.spec().id, id);
@@ -29,7 +29,7 @@ fn all_controls() {
         assert!(!musa::set(n, last + 1));
         assert!(musa::set(n, settings.get(id)));
     }
-    for (mode, disabled) in [(0, 12), (1, 9), (2, 0), (3, 5), (4, 10)] {
+    for (mode, disabled) in [(0, 10), (1, 7), (2, 0), (3, 3), (4, 8)] {
         let v = settings.with(SettingId::MusaToneMapType, mode);
         let count = list
             .iter()

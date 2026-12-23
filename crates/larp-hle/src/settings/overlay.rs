@@ -254,14 +254,12 @@ fn link(id: SettingId) -> Link {
         | SettingId::MusaToneMapType
         | SettingId::MusaToneMapGamutTarget
         | SettingId::MusaColorGradeExposure
-        | SettingId::MusaColorGradeHighlightIntensity
-        | SettingId::MusaColorGradeHighlightDefinition
-        | SettingId::MusaColorGradeShadowBrightness
-        | SettingId::MusaColorGradeShadowSoftness
+        | SettingId::MusaColorGradeHighlights
+        | SettingId::MusaColorGradeShadows
         | SettingId::MusaColorGradeContrast
         | SettingId::MusaColorGradeSaturation
         | SettingId::MusaColorGradeBlowout
-        | SettingId::MusaColorGradeDeepShadow
+        | SettingId::MusaColorGradeFlare
         | SettingId::MusaColorGradeStrength
         | SettingId::MusaColorGradeScotopicShiftStrength
         | SettingId::MusaLocalExposureShadowContrast

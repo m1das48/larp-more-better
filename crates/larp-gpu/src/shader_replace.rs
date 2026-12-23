@@ -549,7 +549,7 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
         if refused!=0 || files.len()!=crate::musa::PROGRAMS.len() {
             return Err("Invalid RenoDX shader directory".into());
         }
-        tracing::info!("RenoDX Musa 54d71c9: 37 shader pairs loaded");
+        tracing::info!("RenoDX Musa 7ce1086: 37 shader pairs loaded");
     }
     Ok(files)
 }
