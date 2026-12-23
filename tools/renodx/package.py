@@ -9,7 +9,8 @@ import sys
 import tempfile
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 REV = "04f5a171e48914b48ddf7682fccbcbc7ee46c187"
 CPUS = {"x86-64-v3": "larp.exe", "znver5": "larp-znver5.exe", "alderlake": "larp-alderlake.exe"}
 
@@ -35,8 +36,8 @@ def main():
     with tempfile.TemporaryDirectory(dir=target) as tmp:
         folder = Path(tmp) / "bin"
         shaders = folder / "musa-shaders"
-        subprocess.run([sys.executable, ROOT / "musa/build.py", src, shaders], check=True)
-        mapping = json.loads((ROOT / "musa/programs.json").read_text())
+        subprocess.run([sys.executable, HERE / "build.py", src, shaders], check=True)
+        mapping = json.loads((HERE / "programs.json").read_text())
         names = {f"{h}.{'compute' if k.startswith('CS_') else 'pixel'}.dxil" for k, h in mapping.items()}
         for tree in (shaders, shaders / "heap-2097152"):
             if len(names) != 37 or {p.name for p in tree.glob("*.dxil")} != names:

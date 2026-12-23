@@ -549,7 +549,7 @@ impl Shader {
                     larp_shader::emit::with_cs_bank0(larp_shader::emit::CsBank0::default(), || {
                         larp_shader::emit::with_uldc_cs_s3_only(false, || larp_shader::emit::with_uldc_cs_s2_only(false, || {
                             larp_shader::emit::with_flat_table_uldc(false, || larp_shader::emit::with_promo_cbv_uldc(false, || larp_shader::emit::with_cs_single_root(false, || {
-                                if crate::musa::active() {
+                                if crate::renodx::active() {
                                     // Preserve the console table ABI only for the 37 active replacements.
                                     larp_shader::emit::with_e3_gfx_uldc_s3(false, || {
                                         larp_shader::emit::with_static_view_promo(false, || translate_with_overrides(&self.container, false))
@@ -1096,9 +1096,9 @@ fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String> 
 
 /// Run the actual replacement loader on an offline catalog. No game or draw required.
 pub fn verify_musa(containers: &[Vec<u8>]) -> Result<(), String> {
-    if !crate::musa::active() { return Err("Musa disabled".into()); }
+    if !crate::renodx::active() { return Err("Musa disabled".into()); }
     let mut constants = 0;
-    for &(hash, stage) in crate::musa::PROGRAMS {
+    for &(hash, stage) in crate::renodx::PROGRAMS {
         let bytes = containers.iter().find(|c| &blake3::hash(c).to_hex()[..16] == hash)
             .ok_or_else(|| format!("no input {hash}"))?;
         let source = shader(stage, bytes);
@@ -1109,7 +1109,7 @@ pub fn verify_musa(containers: &[Vec<u8>]) -> Result<(), String> {
         constants += usize::from(crate::shader_replace::layer_constants(hash));
     }
     if constants != 20 {return Err(format!("unexpected Musa bindings {constants}"));}
-    let v=crate::musa::constants().map(f32::from_bits);
+    let v=crate::renodx::constants().map(f32::from_bits);
     eprintln!("Musa verified: 37 replacements, {constants} settings buffers, peak {}, mode {}, heap {}", v[0],v[3],larp_shader::emit::view_heap_limit()+1);
     Ok(())
 }
@@ -1129,7 +1129,7 @@ fn translate_for(container: &[u8], kind: TranslationKind, overrides: bool) -> Re
     };
     // Scoped callers bypass the shared record in shedding mode. The
     // default cache key does not encode their thread-local root ABI.
-    let (host, entry) = if overrides && (shed_dxil_enabled() || crate::musa::active()) {
+    let (host, entry) = if overrides && (shed_dxil_enabled() || crate::renodx::active()) {
         (kind.compile(container).map_err(|e| e.to_string())?, None)
     } else {
         kind.cached(container)?

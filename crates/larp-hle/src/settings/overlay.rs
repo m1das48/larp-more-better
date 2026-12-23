@@ -723,7 +723,7 @@ fn profile_index(profile: crate::modules::gameinput::mouse::Profile) -> u16 {
 
 pub(super) fn apply(s: &mut State, id: SettingId, v: u16) -> Result<Takes, HostError> {
     if let Some(i) = id.musa_index() {
-        if !larp_gpu::musa::set(i, v) { return Err(HostError::Rejected); }
+        if !larp_gpu::renodx::set(i, v) { return Err(HostError::Rejected); }
         return Ok(Takes::Now);
     }
     if fixed(s, id) {
@@ -939,7 +939,7 @@ impl StartupSwitches {
 }
 
 pub(super) fn shown(s: &State, id: SettingId) -> Option<u16> {
-    if let Some(i) = id.musa_index() { return Some(larp_gpu::musa::get(i)); }
+    if let Some(i) = id.musa_index() { return Some(larp_gpu::renodx::get(i)); }
     let index = |i: usize| u16::try_from(i).ok();
     match link(id) {
         Link::Opt { key, picks } => shown_opt(s, id, key, picks),
@@ -1391,7 +1391,7 @@ impl OverlayHost for OverlaySettings {
 
     fn persist_setting(&mut self, id: SettingId, value: u16) -> Result<(), HostError> {
         if id.musa_index().is_some() {
-            return larp_gpu::musa::save().map_err(|e| {
+            return larp_gpu::renodx::save().map_err(|e| {
                 tracing::warn!(%e, "RenoDX settings write failed");
                 HostError::Io
             });

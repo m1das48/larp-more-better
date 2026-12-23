@@ -1243,7 +1243,7 @@ fn hdr_layer_cbv(visibility: D3D12_SHADER_VISIBILITY) -> D3D12_ROOT_PARAMETER1 {
         ParameterType: D3D12_ROOT_PARAMETER_TYPE_CBV,
         Anonymous: D3D12_ROOT_PARAMETER1_0 {
             Descriptor: D3D12_ROOT_DESCRIPTOR1 {
-                ShaderRegister: if crate::musa::active() { 0 } else {crate::tonemap::LAYER_CONSTANTS_REGISTER},
+                ShaderRegister: if crate::renodx::active() { 0 } else {crate::tonemap::LAYER_CONSTANTS_REGISTER},
                 RegisterSpace: crate::tonemap::LAYER_CONSTANTS_SPACE,
                 Flags: D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE,
             },

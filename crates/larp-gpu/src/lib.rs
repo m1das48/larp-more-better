@@ -128,7 +128,7 @@ pub mod bug_bundle;
 pub mod hdrshot;
 pub mod monitor;
 pub mod tonemap;
-pub mod musa;
+pub mod renodx;
 pub(crate) mod hudless;
 mod host;
 pub use host::probe_primary_gpu;

@@ -13,7 +13,7 @@ Use the Rust toolchain pinned in this repository, Visual Studio C++ build tools,
 ```powershell
 git clone --branch gta6 https://github.com/mqhaji/renodx.git ../renodx-musa
 git -C ../renodx-musa checkout --detach 04f5a171e48914b48ddf7682fccbcbc7ee46c187
-python musa/package.py ../renodx-musa ../packages
+python tools/renodx/package.py ../renodx-musa ../packages
 ```
 
 The script verifies the reviewed revision and the shader buffer layout, compiles both descriptor heap variants in a temporary directory, builds the three CPU executables and verifies all 77 ZIP entries. It leaves the installation untouched. Use an empty output directory or move the previous ZIP before rebuilding the same revision.
@@ -32,8 +32,8 @@ With the shader directory present, the runtime disables the stock HDR tone mappi
 
 Check `logs/play.log.err` for `37 shader pairs loaded`. A `replacement accepted` entry confirms translation accepted a replacement. A `binding settings` entry marks the first settings upload attempt for a pass. Which passes run depends on the scene. The initial Windows test used an RTX 4080 SUPER. Other GPU vendors remain unverified.
 
-- Keep [programs.json](programs.json) and [musa_programs.rs](../crates/larp-gpu/src/musa_programs.rs) in sync when updating the shader set. The alternate composite hash `fc1d3a0b71275bae` has incompatible inputs and is excluded.
-- [musa.rs](../crates/larp-gpu/src/musa.rs) packs the shader constants at `b0, space50`. Check the field order against Musa's ShaderInjectData after updates.
-- [settings.rs](../crates/larp-ingame-ui/src/settings.rs) defines the menu. [overlay.rs](../crates/larp-hle/src/settings/overlay.rs) connects it to the runtime. [check.rs](check.rs) covers the menu and constants.
+- Keep [programs.json](../tools/renodx/programs.json) and [renodx_programs.rs](../crates/larp-gpu/src/renodx_programs.rs) in sync when updating the shader set. The alternate composite hash `fc1d3a0b71275bae` has incompatible inputs and is excluded.
+- [renodx.rs](../crates/larp-gpu/src/renodx.rs) packs the shader constants at `b0, space50`. Check the field order against Musa's ShaderInjectData after updates.
+- [settings.rs](../crates/larp-ingame-ui/src/settings.rs) defines the menu. [overlay.rs](../crates/larp-hle/src/settings/overlay.rs) connects it to the runtime. [check.rs](../tools/renodx/check.rs) covers the menu and constants.
 
-Based on [LMB v0.8.1](https://github.com/larp-more-better/larp-more-better/commit/82a3657af3d76bd4daaa305663344a59ff32d8b5). Shader and tone mapping work by Musa and the RenoDX contributors. [musa_gamut.rs](../crates/larp-gpu/src/musa_gamut.rs) adapts Musa's CPU gamut calculations under the [MIT license](LICENSE-RenoDX.txt).
+Based on [LMB v0.8.1](https://github.com/larp-more-better/larp-more-better/commit/82a3657af3d76bd4daaa305663344a59ff32d8b5). Shader and tone mapping work by Musa and the RenoDX contributors. [renodx_gamut.rs](../crates/larp-gpu/src/renodx_gamut.rs) adapts Musa's CPU gamut calculations under the [MIT license](../third-party/renodx/LICENSE.txt).

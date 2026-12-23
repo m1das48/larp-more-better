@@ -40,7 +40,7 @@ fn settings() -> &'static Settings {
             get("LARP_NO_VIGNETTE").as_deref(),
             get("LARP_HDR_VIGNETTE").as_deref(),
         );
-        if crate::musa::active() {
+        if crate::renodx::active() {
             larp_shader::emit::hdr_join::set(false, false);
             return Settings { output: settings.output, tonemap: false, join: false, vignette_off: false, vignette_hook: false };
         }

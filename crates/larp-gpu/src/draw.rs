@@ -6863,9 +6863,9 @@ impl State {
             }
             if let Some(param) = stage.layer_constants {
                 let (musa, stock);
-                let values: &[u32] = if crate::musa::active() {
-                    crate::musa::note_pass(&stage.shader.hash);
-                    musa = crate::musa::constants();
+                let values: &[u32] = if crate::renodx::active() {
+                    crate::renodx::note_pass(&stage.shader.hash);
+                    musa = crate::renodx::constants();
                     &musa
                 } else {
                     stock = crate::tonemap::constants();

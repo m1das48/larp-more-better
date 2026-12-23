@@ -31,10 +31,10 @@ const MAX_INDEX: [u16; 21] = [
 use std::io;
 use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
-#[path = "musa_config.rs"]
+#[path = "renodx_config.rs"]
 mod config;
 pub(crate) use config::{active, directory};
-pub(crate) const PROGRAMS: &[(&str, &str)] = include!("musa_programs.rs");
+pub(crate) const PROGRAMS: &[(&str, &str)] = include!("renodx_programs.rs");
 
 fn file() -> PathBuf {
     directory().with_file_name("renodx-musa.ini")
@@ -114,7 +114,7 @@ pub fn save() -> io::Result<()> {
     std::fs::rename(tmp, file())
 }
 
-#[path = "musa_gamut.rs"]
+#[path = "renodx_gamut.rs"]
 mod matrices;
 use matrices::{BT2020, DCI_P3, Matrix};
 fn gamut(p: [[f32; 2]; 3]) -> Matrix {

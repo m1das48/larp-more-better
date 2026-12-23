@@ -1,8 +1,8 @@
 use larp_settings_core::pipeline::FgBackend;
-#[path = "musa_options.rs"]
-mod musa_options;
-#[path = "../../larp-gpu/src/musa_config.rs"]
-mod musa_config;
+#[path = "renodx_options.rs"]
+mod renodx_options;
+#[path = "../../larp-gpu/src/renodx_config.rs"]
+mod renodx_config;
 
 // larp-game owns the option definitions. Compile its data here without adding a
 // package dependency, so both settings surfaces use the same choices and timing.
@@ -590,8 +590,8 @@ impl SettingId {
     }
 
     pub fn listed(self) -> bool {
-        if self.musa_index().is_some() { return musa_config::active(); }
-        if musa_config::active() && (matches!(self, Self::HdrTonemap | Self::HdrPeak | Self::HdrBrightness | Self::HdrPaperWhite | Self::Vignette)
+        if self.musa_index().is_some() { return renodx_config::active(); }
+        if renodx_config::active() && (matches!(self, Self::HdrTonemap | Self::HdrPeak | Self::HdrBrightness | Self::HdrPaperWhite | Self::Vignette)
             || (Self::HdrExposure.index()..=Self::HdrRenodxUpgrade.index()).contains(&self.index())) {
             return false;
         }
@@ -3056,7 +3056,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PEAK,
+        options: renodx_options::PEAK,
         default: 0,
         blurb: ["Peak white in nits. Auto uses the HDR display.", "Falls back to 1000 nits."],
     },
@@ -3067,7 +3067,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::NITS,
+        options: renodx_options::NITS,
         default: 155,
         blurb: ["Sets game diffuse white in nits.", "Controls scene brightness."],
     },
@@ -3078,7 +3078,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::NITS,
+        options: renodx_options::NITS,
         default: 155,
         blurb: ["Sets interface white in nits.", "Controls menus independently."],
     },
@@ -3089,7 +3089,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Choice,
-        options: musa_options::MODE,
+        options: renodx_options::MODE,
         default: 2,
         blurb: ["Select the full RenoDX rendering path.", "SDR targets gamma 2.4."],
     },
@@ -3100,7 +3100,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Choice,
-        options: musa_options::GAMUT,
+        options: renodx_options::GAMUT,
         default: 0,
         blurb: ["PhotopicDRT gamut compression target.", "Auto uses display primaries or BT.2020."],
     },
@@ -3111,7 +3111,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::EXPOSURE,
+        options: renodx_options::EXPOSURE,
         default: 100,
         blurb: ["Scales the scene before tone mapping.", "1.00 is the original exposure."],
     },
@@ -3122,7 +3122,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 50,
         blurb: ["Brightens or darkens highlights.", "50 uses the original curve."],
     },
@@ -3133,7 +3133,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 50,
         blurb: ["Brightens or darkens the shadows.", "50 uses the original curve."],
     },
@@ -3144,7 +3144,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 50,
         blurb: ["Adjusts contrast around mid gray.", "50 uses the original curve."],
     },
@@ -3155,7 +3155,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 50,
         blurb: ["Adjusts color saturation.", "50 uses the original curve."],
     },
@@ -3166,7 +3166,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 0,
         blurb: ["Fades bright highlights toward white.", "PhotopicDRT only."],
     },
@@ -3177,7 +3177,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 0,
         blurb: ["Darkens deep shadows below mid gray.", "PhotopicDRT only."],
     },
@@ -3188,7 +3188,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of the scene color grade.", "100 keeps the full grade."],
     },
@@ -3199,7 +3199,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of the low-light color shift.", "100 keeps the original effect."],
     },
@@ -3210,7 +3210,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Local exposure contrast in shadows.", "100 keeps the original effect."],
     },
@@ -3221,7 +3221,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Local exposure contrast in highlights.", "100 keeps the original effect."],
     },
@@ -3232,7 +3232,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Local exposure detail contrast.", "100 keeps the original effect."],
     },
@@ -3243,7 +3243,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of bloom around bright objects.", "100 keeps the original effect."],
     },
@@ -3254,7 +3254,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of lens flares.", "100 keeps the original effect."],
     },
@@ -3265,7 +3265,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of dynamic color gradients.", "100 keeps the original effect."],
     },
@@ -3276,7 +3276,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         advanced: false,
         when: When::Now,
         control: Control::Slider,
-        options: musa_options::PERCENT,
+        options: renodx_options::PERCENT,
         default: 100,
         blurb: ["Strength of darkening near the edges.", "100 keeps the original effect."],
     },
@@ -3794,7 +3794,7 @@ mod tests {
         assert!(hidden.into_iter().all(|id| !id.listed()));
         let musa = Rows::for_tab(Tab::DisplayHdr, false);
         assert_eq!(musa.as_slice().iter().filter(|id| id.musa_index().is_some()).count(),
-            if musa_config::active() {21} else {0});
+            if renodx_config::active() {21} else {0});
         for query in ["RR ray tracing blend", "rr_rt_blend"] {
             assert!(!Rows::search(query, true).as_slice().contains(&SettingId::RrRtBlend));
         }

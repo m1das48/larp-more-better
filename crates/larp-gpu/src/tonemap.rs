@@ -249,7 +249,7 @@ pub(crate) fn composite_vignette_off(shader_hash: &str) -> bool {
 /// grid luminance lookups synchronized so disabling Vignette never produces tile-sized
 /// sky/cloud/water/silhouette blocks (`#260`–`#280`), with zero shader recompilation.
 pub(crate) fn vignette_cb_target(shader_hash: &str) -> Option<VignetteCbTarget> {
-    if crate::musa::active() { return None; }
+    if crate::renodx::active() { return None; }
     if COMPOSITE_VARIANTS.contains(&shader_hash) {
         Some(VignetteCbTarget {
             table_slot: 1,

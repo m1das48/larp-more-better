@@ -21,7 +21,7 @@ expected = [
     'padding_0', 'padding_1',
 ]
 if not layout or layout[1].split() != [word for name in expected for word in ('float', name + ';')]:
-    raise SystemExit('ShaderInjectData differs from the 128-byte layout in musa.rs. Check the RenoDX revision.')
+    raise SystemExit('ShaderInjectData differs from the 128-byte layout in renodx.rs. Check the RenoDX revision.')
 assert len(mapping) == 37 and set(mapping) == set(re.findall(r'GameShader\(0x\w+, (\w+)\)', (src/'addon.cpp').read_text(encoding='utf8')))
 with tempfile.TemporaryDirectory() as tmp:
     # Preserve the relative ../../shaders includes. Only change the two

@@ -1,7 +1,7 @@
 // Standalone catalog/constant buffer test. Run in a scratch directory with musa-shaders/.
 use larp_ingame_ui::settings::{Rows, SettingId, Settings, Tab, row_disabled_reason};
-#[path = "../crates/larp-gpu/src/musa.rs"]
-mod musa;
+#[path = "../../crates/larp-gpu/src/renodx.rs"]
+mod renodx;
 mod hdr {
     pub fn musa_display() -> Option<(f32, [[f32; 2]; 3])> {
         None
@@ -21,13 +21,13 @@ fn all_controls() {
     for (n, (index, id)) in list.iter().copied().enumerate() {
         assert_eq!(n, index);
         assert_eq!(id.spec().id, id);
-        assert_eq!(settings.get(id), musa::get(n));
+        assert_eq!(settings.get(id), renodx::get(n));
         assert_eq!(row_disabled_reason(&settings, id), None);
         let last = id.spec().options.len() as u16 - 1;
-        assert!(musa::set(n, last));
-        assert_eq!(musa::get(n), last);
-        assert!(!musa::set(n, last + 1));
-        assert!(musa::set(n, settings.get(id)));
+        assert!(renodx::set(n, last));
+        assert_eq!(renodx::get(n), last);
+        assert!(!renodx::set(n, last + 1));
+        assert!(renodx::set(n, settings.get(id)));
     }
     for (mode, disabled) in [(0, 10), (1, 7), (2, 0), (3, 3), (4, 8)] {
         let v = settings.with(SettingId::MusaToneMapType, mode);
@@ -37,6 +37,6 @@ fn all_controls() {
             .count();
         assert_eq!(count, disabled, "mode {mode}");
     }
-    musa::save().unwrap();
-    musa::save().unwrap();
+    renodx::save().unwrap();
+    renodx::save().unwrap();
 }
