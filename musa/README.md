@@ -1,32 +1,30 @@
 # Musa's HDR mod for Larp More Better
 
-This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/7ce10865729865042465a0ce52487b31d5b70ce2/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display & HDR** and supports Vanilla, Vanilla+, PhotocurrentDRT, PsychoV-37 and SDR. No ReShade installation is required.
+This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/04f5a171e48914b48ddf7682fccbcbc7ee46c187/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display & HDR** and supports Vanilla, Vanilla+, PhotopicDRT, PsychoV-37 and SDR. No ReShade installation is required.
 
-## Updating from 54d71c9
+## Updating to 04f5a17
 
-Replace the engine and shader folder together. The new shaders read 160 bytes per settings buffer. Mixing them with the old 128-byte engine can corrupt the image. Back up `renodx-musa.ini` before updating. Highlights, Shadows and Deep Shadow read the previous key names. Highlight Definition and Shadow Softness were removed upstream. Highlights, Shadows and Contrast now use an exponential scale with 50 as the neutral setting.
+Replace the engine and shaders together. The new 128-byte buffer contains a single RGB-to-XYZ matrix. Back up your INI first. PhotocurrentDRT is now PhotopicDRT. Flare retains the previous Deep Shadow setting. Highlights, Shadows and Contrast now scale linearly from 0 to 2 with 50 neutral.
 
 ## Build on Windows
 
 Use the Rust toolchain pinned in this repository, Visual Studio C++ build tools, Python 3 and the DirectX Shader Compiler (`dxc.exe` on PATH or set `DXC` to its full path). Run these commands in PowerShell from the fork root, with a separate checkout for RenoDX.
 
 ```powershell
-$env:RUSTFLAGS = "-C target-cpu=x86-64-v3"
-cargo build --locked --release -p larp --bin larp
 git clone --branch gta6 https://github.com/mqhaji/renodx.git ../renodx-musa
-git -C ../renodx-musa checkout --detach 7ce10865729865042465a0ce52487b31d5b70ce2
-python musa/build.py ../renodx-musa target/musa-shaders
+git -C ../renodx-musa checkout --detach 04f5a171e48914b48ddf7682fccbcbc7ee46c187
+python musa/package.py ../renodx-musa ../packages
 ```
 
-The build script checks the field order and compiles 37 programs twice. It changes the heap constants in a temporary copy for the 2,097,152-entry variant. The original HLSL checkout stays untouched.
+The script verifies the reviewed revision and the shader buffer layout, compiles both descriptor heap variants in a temporary directory, builds the three CPU executables and verifies all 77 ZIP entries. It leaves the installation untouched. Use an empty output directory or move the previous ZIP before rebuilding the same revision.
 
-For a package covering all launcher choices, save the first build as `bin/larp.exe`. Repeat the Cargo command with `-C target-cpu=znver5` and `-C target-cpu=alderlake` in `RUSTFLAGS`, copying each output to `bin/larp-znver5.exe` and `bin/larp-alderlake.exe` respectively before the next build overwrites it.
+For a new upstream revision, review changes to `addon.cpp`, `shared.h`, `gamut.hpp`, shader inputs and the program list first. Update the integration, tests, revision in `package.py` and the version logged by `shader_replace.rs` together. The script cannot infer changes in slider semantics or packing from shader names.
 
 ## Run
 
-Back up the original executable in an existing LMB v0.8.1 installation. Copy `target/release/larp.exe` to `bin/larp.exe` and the complete `target/musa-shaders` directory to `bin/musa-shaders`, including `heap-2097152`. For HDR output, enable HDR in Windows and the launcher.
+Back up the existing engine files, shader directory and INI. Extract the ZIP into the LMB v0.8.1 root folder and replace the included files together. For HDR output, enable HDR in Windows and the launcher.
 
-Make sure the launcher starts the modified `larp.exe`. Some CPU presets can select a separate executable such as `larp-znver5.exe`. Select the x86-64-v3 build in that case. Search for **RenoDX** in F10. Settings are saved in `bin/renodx-musa.ini`. Peak brightness defaults to automatic display detection.
+The launcher automatically selects one of the three packaged CPU variants. Search for **RenoDX** in F10. Settings are saved in `bin/renodx-musa.ini`. Peak brightness defaults to automatic display detection.
 
 With the shader directory present, the runtime disables the stock HDR tone mapping and vignette patch and bypasses external shader overrides. To restore stock controls, rename the directory or set `LARP_MUSA=0` before restarting.
 

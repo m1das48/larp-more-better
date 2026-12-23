@@ -3102,7 +3102,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         control: Control::Choice,
         options: musa_options::GAMUT,
         default: 0,
-        blurb: ["PhotocurrentDRT gamut compression target.", "Auto uses display primaries or BT.2020."],
+        blurb: ["PhotopicDRT gamut compression target.", "Auto uses display primaries or BT.2020."],
     },
     SettingSpec {
         id: SettingId::MusaColorGradeExposure,
@@ -3146,7 +3146,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         control: Control::Slider,
         options: musa_options::PERCENT,
         default: 50,
-        blurb: ["Adjusts contrast around mid grey.", "50 uses the original curve."],
+        blurb: ["Adjusts contrast around mid gray.", "50 uses the original curve."],
     },
     SettingSpec {
         id: SettingId::MusaColorGradeSaturation,
@@ -3168,18 +3168,18 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         control: Control::Slider,
         options: musa_options::PERCENT,
         default: 0,
-        blurb: ["Fades bright highlights toward white.", "PhotocurrentDRT only."],
+        blurb: ["Fades bright highlights toward white.", "PhotopicDRT only."],
     },
     SettingSpec {
         id: SettingId::MusaColorGradeFlare,
-        label: "RenoDX Deep Shadow",
+        label: "RenoDX Flare",
         home: Tab::DisplayHdr,
         advanced: false,
         when: When::Now,
         control: Control::Slider,
         options: musa_options::PERCENT,
         default: 0,
-        blurb: ["Controls the deepest shadows.", "PhotocurrentDRT only."],
+        blurb: ["Darkens deep shadows below mid gray.", "PhotopicDRT only."],
     },
     SettingSpec {
         id: SettingId::MusaColorGradeStrength,
@@ -3305,8 +3305,8 @@ pub fn row_disabled_reason(settings: &Settings, id: SettingId) -> Option<&'stati
         return match i {
             0 if mode == 4 => Some("HDR only"),
             0..=2 if mode == 0 => Some("Vanilla"),
-            4 | 10 | 11 if mode != 2 => Some("PhotocurrentDRT only"),
-            6..=9 if !matches!(mode, 2 | 3) => Some("PhotocurrentDRT or PsychoV"),
+            4 | 10 | 11 if mode != 2 => Some("PhotopicDRT only"),
+            6..=9 if !matches!(mode, 2 | 3) => Some("PhotopicDRT or PsychoV"),
             _ => None,
         };
     }

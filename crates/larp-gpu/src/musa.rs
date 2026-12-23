@@ -116,8 +116,8 @@ pub fn save() -> io::Result<()> {
 
 #[path = "musa_gamut.rs"]
 mod matrices;
-use matrices::{BT2020, DISPLAY_P3, Pair};
-fn gamut(p: [[f32; 2]; 3]) -> Pair {
+use matrices::{BT2020, DCI_P3, Matrix};
+fn gamut(p: [[f32; 2]; 3]) -> Matrix {
     let [[rx, ry], [gx, gy], [bx, by]] = p;
     if !p.iter().all(|[x, y]| *x > 0. && *y > 0. && x + y < 1.)
         || rx <= 0.5
@@ -146,9 +146,9 @@ fn gamut(p: [[f32; 2]; 3]) -> Pair {
     matrices::from_xy(result).unwrap_or(BT2020)
 }
 
-// ShaderInjectData in Musa 7ce1086, b0 space50. F10 lists local exposure before effects.
-fn pack(v: [u16; 21], peak: f32, auto: Pair) -> [u32; 40] {
-    let mut out = [0f32; 40];
+// ShaderInjectData in Musa 04f5a17, b0 space50. F10 lists local exposure before effects.
+fn pack(v: [u16; 21], peak: f32, auto: Matrix) -> [u32; 32] {
+    let mut out = [0f32; 32];
     for (i, dst) in [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 14, 15, 16, 17,
     ]
@@ -158,18 +158,17 @@ fn pack(v: [u16; 21], peak: f32, auto: Pair) -> [u32; 40] {
         let n = display_value(i, v[i]);
         out[dst] = match i {
             0 if v[0] == 0 => peak,
-            6..=8 => ((n - 50.) * 0.02).exp2(),
-            9 => n * 0.02,
+            6..=9 => n * 0.02,
             10..=20 => n * 0.01,
             _ => n,
         };
     }
-    let matrices = match v[4] {
-        1 => DISPLAY_P3,
+    let matrix = match v[4] {
+        1 => DCI_P3,
         2 => BT2020,
         _ => auto,
     };
-    out[21..39].copy_from_slice(&matrices);
+    out[21..30].copy_from_slice(&matrix);
     out.map(f32::to_bits)
 }
 pub(crate) fn note_pass(hash: &str) {
@@ -183,21 +182,21 @@ pub(crate) fn note_pass(hash: &str) {
         }
     }
 }
-pub(crate) fn constants() -> [u32; 40] {
-    static DISPLAY: OnceLock<(f32, Pair)> = OnceLock::new();
-    let (peak, matrices) = DISPLAY.get_or_init(|| {
+pub(crate) fn constants() -> [u32; 32] {
+    static DISPLAY: OnceLock<(f32, Matrix)> = OnceLock::new();
+    let (peak, matrix) = DISPLAY.get_or_init(|| {
         let d = crate::hdr::musa_display();
-        let matrices = d.map(|(_, p)| gamut(p)).unwrap_or(BT2020);
+        let matrix = d.map(|(_, p)| gamut(p)).unwrap_or(BT2020);
         let peak = d
             .map(|(v, _)| v)
             .filter(|v| v.is_finite() && *v > 0.)
             .unwrap_or(1000.)
             .clamp(48., 10000.);
-        tracing::info!(peak, ?matrices, "RenoDX Musa display");
-        (peak, matrices)
+        tracing::info!(peak, ?matrix, "RenoDX Musa display");
+        (peak, matrix)
     });
     let v = *values().read().unwrap_or_else(|e| e.into_inner());
-    pack(v, *peak, *matrices)
+    pack(v, *peak, *matrix)
 }
 
 #[cfg(test)]
@@ -217,20 +216,20 @@ mod tests {
         v[4] = 2;
         v[14] = 30;
         v[20] = 70;
-        let p = pack(v, 450., DISPLAY_P3).map(f32::from_bits);
+        let p = pack(v, 450., DCI_P3).map(f32::from_bits);
         assert_eq!(p[..6], [450., 203., 203., 2., 2., 1.]);
         assert_eq!(p[6..10], [1.; 4]);
         assert!((p[17] - 0.7).abs() < 0.0001 && (p[18] - 0.3).abs() < 0.0001);
-        assert_eq!(p[21..39], BT2020);
-        assert_eq!(p[39], 0.);
+        assert_eq!(p[21..30], BT2020);
+        assert_eq!(p[30..], [0.; 2]);
         v[4] = 1;
         v[6..9].copy_from_slice(&[0, 50, 100]);
         let p = pack(v, 450., BT2020).map(f32::from_bits);
-        assert_eq!(p[6..9], [0.5, 1., 2.]);
-        assert_eq!(p[21..39], DISPLAY_P3);
+        assert_eq!(p[6..9], [0., 1., 2.]);
+        assert_eq!(p[21..30], DCI_P3);
         assert_eq!(
-            pack(DEFAULTS, 450., DISPLAY_P3).map(f32::from_bits)[21..39],
-            DISPLAY_P3
+            pack(DEFAULTS, 450., DCI_P3).map(f32::from_bits)[21..30],
+            DCI_P3
         );
     }
     #[test]

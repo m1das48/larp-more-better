@@ -17,11 +17,11 @@ expected = [
     'color_grade_strength', 'scotopic_shift_strength', 'bloom_strength', 'lens_flare_strength',
     'dynamic_gradient_strength', 'vignette_strength', 'local_exposure_shadow_contrast',
     'local_exposure_highlight_contrast', 'local_exposure_detail_contrast',
-    *(f'{name}_{r}{c}' for name in ('gamut_to_xyz', 'm16_to_target') for r in range(3) for c in range(3)),
-    'padding_0',
+    *(f'gamut_to_xyz_{r}{c}' for r in range(3) for c in range(3)),
+    'padding_0', 'padding_1',
 ]
 if not layout or layout[1].split() != [word for name in expected for word in ('float', name + ';')]:
-    raise SystemExit('ShaderInjectData differs from the 160-byte layout in musa.rs. Check the RenoDX revision.')
+    raise SystemExit('ShaderInjectData differs from the 128-byte layout in musa.rs. Check the RenoDX revision.')
 assert len(mapping) == 37 and set(mapping) == set(re.findall(r'GameShader\(0x\w+, (\w+)\)', (src/'addon.cpp').read_text(encoding='utf8')))
 with tempfile.TemporaryDirectory() as tmp:
     # Preserve the relative ../../shaders includes. Only change the two
