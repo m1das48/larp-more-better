@@ -25,7 +25,7 @@ const DEFAULTS: [u16; 21] = [
     0, 155, 155, 2, 0, 100, 50, 50, 50, 50, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100,
 ];
 const MAX_INDEX: [u16; 21] = [
-    9953, 452, 452, 4, 2, 200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    9953, 452, 452, 5, 2, 200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
     100, 100,
 ];
 use std::io;
@@ -79,14 +79,23 @@ fn values() -> &'static RwLock<[u16; 21]> {
     static VALUES: OnceLock<RwLock<[u16; 21]>> = OnceLock::new();
     VALUES.get_or_init(|| RwLock::new(parse(&std::fs::read_to_string(file()).unwrap_or_default())))
 }
+// F10 lists custom37 before SDR. Keep the existing INI and shader IDs.
+// Swapping the two indices works in both directions.
+fn menu_swap(i: usize, v: u16) -> u16 {
+    match (i, v) {
+        (3, 4) => 5,
+        (3, 5) => 4,
+        _ => v,
+    }
+}
 pub fn get(i: usize) -> u16 {
-    values().read().unwrap_or_else(|e| e.into_inner())[i]
+    menu_swap(i, values().read().unwrap_or_else(|e| e.into_inner())[i])
 }
 pub fn set(i: usize, v: u16) -> bool {
     if !active() || i >= KEYS.len() || v > MAX_INDEX[i] {
         return false;
     }
-    values().write().unwrap_or_else(|e| e.into_inner())[i] = v;
+    values().write().unwrap_or_else(|e| e.into_inner())[i] = menu_swap(i, v);
     true
 }
 fn display_value(i: usize, v: u16) -> f32 {
@@ -242,4 +251,12 @@ mod tests {
         assert_eq!([v[6], v[7], v[11], v[20]], [45, 32, 75, 82]);
         assert_eq!(parse(&serialize(&v)), v);
     }
+}
+
+#[test]
+fn custom37_constants() {
+    let v = parse("ToneMapType=5\nColorGradeSaturation=50");
+    let values = pack(v, 450., BT2020).map(f32::from_bits);
+    assert_eq!(values[3], 5.);
+    assert_eq!(values[9], 1.);
 }

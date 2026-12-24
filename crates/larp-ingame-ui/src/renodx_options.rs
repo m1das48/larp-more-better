@@ -872,7 +872,7 @@ pub const NITS: &[&str] = &[
     "492", "493", "494", "495", "496", "497", "498", "499", "500",
 ];
 pub const MODE: &[&str] = &[
-    "Vanilla", "Vanilla+", "PhotopicDRT", "PsychoV-37", "SDR",
+    "Vanilla", "Vanilla+", "PhotopicDRT", "psychoV", "psychoV (new)", "SDR",
 ];
 pub const GAMUT: &[&str] = &[
     "Auto (EDID)", "DCI-P3", "BT.2020",

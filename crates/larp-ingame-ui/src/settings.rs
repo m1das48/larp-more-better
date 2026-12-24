@@ -3303,10 +3303,10 @@ pub fn row_disabled_reason(settings: &Settings, id: SettingId) -> Option<&'stati
     if let Some(i) = id.musa_index() {
         let mode = settings.known(SettingId::MusaToneMapType).unwrap_or(2);
         return match i {
-            0 if mode == 4 => Some("HDR only"),
+            0 if mode == 5 => Some("HDR only"),
             0..=2 if mode == 0 => Some("Vanilla"),
             4 | 10 | 11 if mode != 2 => Some("PhotopicDRT only"),
-            6..=9 if !matches!(mode, 2 | 3) => Some("PhotopicDRT or PsychoV"),
+            6..=9 if !matches!(mode, 2 | 3 | 4) => Some("PhotopicDRT or PsychoV"),
             _ => None,
         };
     }

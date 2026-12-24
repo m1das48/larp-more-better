@@ -1,0 +1,88 @@
+--- a/shared.h
++++ b/shared.h
+@@ -87,6 +87,7 @@
+ #define TONE_MAP_TYPE_VANILLA      0
+ #define TONE_MAP_TYPE_VANILLA_PLUS 1
+ #define TONE_MAP_TYPE_PHOTOPIC_DRT 2
++#define TONE_MAP_TYPE_CUSTOM37     5
+ #define TONE_MAP_TYPE_PSYCHOV      3
+ #define TONE_MAP_TYPE_SDR          4
+
+--- a/tonemap/tonemap.hlsli
++++ b/tonemap/tonemap.hlsli
+@@ -247,7 +247,7 @@
+   if (RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_VANILLA) {
+     bool use_sdr = RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_SDR;
+     bool use_photopic_drt = RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_PHOTOPIC_DRT;
+-    bool use_psychov = RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_PSYCHOV;
++    bool use_psychov = RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_PSYCHOV || RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_CUSTOM37;
+     ToneMapConfig config;
+     config.odt = use_sdr ? ODT_C9_48_NITS : ODT_VANILLA_PLUS;
+     config.black = use_sdr ? 0.02f : 0.f;  // Vanilla+'s curve holds its own black
+@@ -295,6 +295,11 @@
+       pv.shadows = RENODX_TONE_MAP_SHADOWS;
+       pv.contrast = RENODX_TONE_MAP_CONTRAST;
+       pv.saturation = PSYCHOV_SATURATION * (params.Float(PARAM_ODT_SATURATION) / ACES_ODT_SATURATION) * RENODX_TONE_MAP_SATURATION;
++      pv.custom_pivot = 0.f;
++      if (RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_CUSTOM37) {
++        pv.custom_pivot = max(exposure_scale, 1e-20f);
++        pv.saturation = RENODX_TONE_MAP_SATURATION;
++      }
+       pv.cone_response_exponent = target_slope * (1.f - k) / (1.f - u_h);
+       config.psychov_config = pv;
+     } else {
+--- a/tonemap/psychov.hlsli
++++ b/tonemap/psychov.hlsli
+@@ -2,12 +2,14 @@
+ #define SRC_GAMES_GTA6_TONEMAP_PSYCHOV_HLSLI_
+
+ #include "./psychov/test37.hlsli"
++#include "./psychov/custom37.hlsli"
+
+ // RenoDX (PsychoV-37): original PsychoV Test37 (Weighted Opponent log-cone
+ // response with folded Log 1-Step BT.2020 gamut compression). Takes the scene
+ // in BT.709 without the RRT and returns BT.709 relative to Game Brightness.
+ namespace psychov {
+ struct Config {
++  float custom_pivot;
+   float peak;
+   float exposure;
+   float highlights;
+@@ -20,6 +22,15 @@
+ };
+
+ float3 ApplyToneMap(float3 bt709, Config config) {
++  if (config.custom_pivot > 0.f) {
++    return renodx::tonemap::psychov::psychotm_custom37(config.custom_pivot,
++      bt709, config.peak, config.exposure,
++      config.highlights, config.shadows,
++      max(config.contrast, 1e-4f), config.saturation,
++      config.cone_response_exponent,
++      config.anchor_in.xxx, config.anchor_out.xxx,
++      1.f, 1, 0.f);  // Automatic compression for custom37 only.
++  }
+   return renodx::tonemap::psychov::psychotm_test37(
+       bt709, config.peak, config.exposure,
+       config.highlights, config.shadows,
+--- a/tonemap/lut/lut_builder.hlsli
++++ b/tonemap/lut/lut_builder.hlsli
+@@ -42,7 +42,7 @@
+   float3 aces = ap0::from::BT709(scene);
+ #if LUT_GAMUT_COMPRESSION
+   // PhotopicDRT and PsychoV handle wide-gamut input themselves.
+-  if (RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_PHOTOPIC_DRT && RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_PSYCHOV) {
++  if (RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_PHOTOPIC_DRT && RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_PSYCHOV && RENODX_TONE_MAP_TYPE != TONE_MAP_TYPE_CUSTOM37) {
+     float3 ap1 = ApplyAcesGamutCompression(
+         mul(renodx::color::AP0_TO_AP1_MAT, aces),
+         lut.Float3(LUT_GAMUT_LIMITS), lut.Float3(LUT_GAMUT_THRESHOLDS), lut.Float(LUT_GAMUT_EXPONENT));
+--- a/output/PS_BlitHDRGameScreenshotToSRGB.ps_6_6.hlsl
++++ b/output/PS_BlitHDRGameScreenshotToSRGB.ps_6_6.hlsl
+@@ -33,7 +33,7 @@
+         to_space = mul(photopic_drt::BT709_TO_M16_MAT, renodx::color::AP1_TO_BT709_MAT);
+         to_bt709 = photopic_drt::M16_TO_BT709_MAT;
+         white = photopic_drt::WHITE_M16;
+-      } else if (RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_PSYCHOV) {
++      } else if (RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_PSYCHOV || RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_CUSTOM37) {
+         to_space = mul(renodx::tonemap::psychov::PSYCHO37_BT709_TO_LMS, renodx::color::AP1_TO_BT709_MAT);
+         to_bt709 = renodx::tonemap::psychov::PSYCHO37_LMS_TO_BT709;
+         white = renodx::tonemap::psychov::PSYCHO37_WHITE_LMS;

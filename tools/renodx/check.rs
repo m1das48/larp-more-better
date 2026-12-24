@@ -29,13 +29,19 @@ fn all_controls() {
         assert!(!renodx::set(n, last + 1));
         assert!(renodx::set(n, settings.get(id)));
     }
-    for (mode, disabled) in [(0, 10), (1, 7), (2, 0), (3, 3), (4, 8)] {
+    for (mode, disabled) in [(0, 10), (1, 7), (2, 0), (3, 3), (4, 3), (5, 8)] {
         let v = settings.with(SettingId::MusaToneMapType, mode);
         let count = list
             .iter()
             .filter(|(_, id)| row_disabled_reason(&v, *id).is_some())
             .count();
         assert_eq!(count, disabled, "mode {mode}");
+    }
+    assert_eq!(&SettingId::MusaToneMapType.spec().options[3..], &["psychoV", "psychoV (new)", "SDR"]);
+    for (row, shader) in [(3, 3.), (4, 5.), (5, 4.)] {
+        assert!(renodx::set(3, row));
+        assert_eq!(renodx::get(3), row);
+        assert_eq!(f32::from_bits(renodx::constants()[3]), shader);
     }
     renodx::save().unwrap();
     renodx::save().unwrap();

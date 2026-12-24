@@ -31,12 +31,20 @@ if registered != expected_programs or len(set(mapping.values())) != len(mapping)
 if set(mapping) != set(re.findall(r'GameShader\(0x\w+, (\w+)\)', (src/'addon.cpp').read_text(encoding='utf8'))):
     raise SystemExit('Review new or removed GameShader entries before building')
 with tempfile.TemporaryDirectory() as tmp:
-    # Preserve the relative ../../shaders includes. Only change the two
-    # heap constants in a staging copy for the 2M variant.
+    # Apply the LMB extension only to a disposable copy of the pinned shaders.
     root = Path(tmp)/'src'
-    wide = root/'games/gta6'
-    shutil.copytree(src, wide)
+    base = root/'games/gta6'
+    shutil.copytree(src, base)
     shutil.copytree(src.parents[1]/'shaders', root/'shaders')
+    patch = (here/'custom37.patch').read_text(encoding='utf8')
+    for line in patch.splitlines():
+        if line.startswith('--- a/'):
+            path = base/line[6:]
+            path.write_bytes(path.read_text(encoding='utf8').encode())
+    subprocess.run(['git', 'apply', '--whitespace=nowarn'], input=patch.encode(), cwd=base, check=True)
+    shutil.copyfile(here/'custom37.hlsli', base/'tonemap/psychov/custom37.hlsli')
+    wide = root/'games/gta6-wide'
+    shutil.copytree(base, wide)
     common = wide/'common.hlsli'
     text = common.read_text(encoding='utf8')
     assert text.count('1000000u') == text.count('606783u') == 1
@@ -48,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
         out.mkdir(exist_ok=True,parents=True)
         path = out / f'{mapping[name]}.{stage}.dxil'
         subprocess.run([dxc,source,'-T',target,'-HV','2021','-DNDEBUG','-enable-16bit-types','-nologo','-O3','-Qstrip_reflect','-E','main','-Fo',path],check=True)
-    jobs = [(s, out) for source,out in [(src,dest),(wide,dest/'heap-2097152')] for s in source.rglob('*.hlsl')]
+    jobs = [(s, out) for source,out in [(base,dest),(wide,dest/'heap-2097152')] for s in source.rglob('*.hlsl')]
     if len(jobs) != 2 * len(mapping) or {s.name.split('.')[0] for s, _ in jobs} != set(mapping):
         raise SystemExit('Unexpected HLSL program list')
     with concurrent.futures.ThreadPoolExecutor(6) as pool:

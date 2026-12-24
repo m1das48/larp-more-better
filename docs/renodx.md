@@ -1,6 +1,16 @@
 # Musa's HDR mod for Larp More Better
 
-This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display** and supports Vanilla, Vanilla+, PhotopicDRT, PsychoV-37 and SDR. No ReShade installation is required.
+This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display** and supports Vanilla, Vanilla+, PhotopicDRT, psychoV (Test37), psychoV (new) and SDR. No ReShade installation is required.
+
+## psychoV (new)
+
+This fork adds an optional custom37 variant alongside Musa's original psychoV. Select it in **F10 → Display → RenoDX Tone Mapper**. The INI keeps SDR at 4 and assigns the new mode 5.
+
+- Both calibration and rendering use automatic compression h. At 450 nits peak and 100 nits Game Brightness, h is approximately 1.323.
+- At neutral grading the curve uses Musa's calibrated exposure and cone exponent through scene gray (0.18). A cubic Hermite segment in log luminance connects it to a cone exponent of 1 at 0.72 (+2 EV). The derivative controls the color response through the transition.
+- Saturation 50 sets purity to 1 without the original ODT saturation multiplier.
+
+[custom37.hlsli](../tools/renodx/custom37.hlsli) implements the variant. The [integration patch](../tools/renodx/custom37.patch) applies to a temporary copy during the build. The RenoDX checkout stays clean.
 
 ## Updating to b2844a6
 
