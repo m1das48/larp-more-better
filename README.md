@@ -1,6 +1,6 @@
 # Musa's HDR mod for LMB v0.8.1
 
-[Build and setup guide](docs/renodx.md) for this fork of LMB with [Musa's RenoDX HDR mod](https://github.com/mqhaji/renodx/tree/04f5a171e48914b48ddf7682fccbcbc7ee46c187/src/games/gta6). Includes 37 shader replacements and 21 F10 settings. No ReShade required. The upstream downloads below contain stock LMB.
+[Build and setup guide](docs/renodx.md) for this fork of LMB with [Musa's RenoDX HDR mod](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6). Includes 173 shader replacements and 21 F10 settings. No ReShade required. The upstream downloads below contain stock LMB.
 
 ---
 

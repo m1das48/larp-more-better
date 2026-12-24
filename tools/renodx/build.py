@@ -22,7 +22,14 @@ expected = [
 ]
 if not layout or layout[1].split() != [word for name in expected for word in ('float', name + ';')]:
     raise SystemExit('ShaderInjectData differs from the 128-byte layout in renodx.rs. Check the RenoDX revision.')
-assert len(mapping) == 37 and set(mapping) == set(re.findall(r'GameShader\(0x\w+, (\w+)\)', (src/'addon.cpp').read_text(encoding='utf8')))
+registry = (here.parents[1] / 'crates/larp-gpu/src/renodx_programs.rs').read_text(encoding='utf8')
+registered = {name: (h, stage) for h, stage, name in re.findall(
+    r'\("([0-9a-f]{16})", "(compute|pixel)"\), // (\w+)', registry)}
+expected_programs = {name: (h, 'compute' if name.startswith('CS_') else 'pixel') for name, h in mapping.items()}
+if registered != expected_programs or len(set(mapping.values())) != len(mapping):
+    raise SystemExit('Shader registry and programs.json must agree and contain unique hashes')
+if set(mapping) != set(re.findall(r'GameShader\(0x\w+, (\w+)\)', (src/'addon.cpp').read_text(encoding='utf8'))):
+    raise SystemExit('Review new or removed GameShader entries before building')
 with tempfile.TemporaryDirectory() as tmp:
     # Preserve the relative ../../shaders includes. Only change the two
     # heap constants in a staging copy for the 2M variant.
@@ -42,7 +49,8 @@ with tempfile.TemporaryDirectory() as tmp:
         path = out / f'{mapping[name]}.{stage}.dxil'
         subprocess.run([dxc,source,'-T',target,'-HV','2021','-DNDEBUG','-enable-16bit-types','-nologo','-O3','-Qstrip_reflect','-E','main','-Fo',path],check=True)
     jobs = [(s, out) for source,out in [(src,dest),(wide,dest/'heap-2097152')] for s in source.rglob('*.hlsl')]
-    assert len(jobs)==74
+    if len(jobs) != 2 * len(mapping) or {s.name.split('.')[0] for s, _ in jobs} != set(mapping):
+        raise SystemExit('Unexpected HLSL program list')
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         list(pool.map(compile_one, jobs))
-    print('37 programs built for both descriptor heap sizes')
+    print(f'{len(mapping)} programs built for both descriptor heap sizes')

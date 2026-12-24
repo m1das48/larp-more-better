@@ -11,7 +11,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-REV = "04f5a171e48914b48ddf7682fccbcbc7ee46c187"
+REV = "b2844a69828bf81fff7b5bd4cace16437ddb1847"
 CPUS = {"x86-64-v3": "larp.exe", "znver5": "larp-znver5.exe", "alderlake": "larp-alderlake.exe"}
 
 
@@ -40,7 +40,7 @@ def main():
         mapping = json.loads((HERE / "programs.json").read_text())
         names = {f"{h}.{'compute' if k.startswith('CS_') else 'pixel'}.dxil" for k, h in mapping.items()}
         for tree in (shaders, shaders / "heap-2097152"):
-            if len(names) != 37 or {p.name for p in tree.glob("*.dxil")} != names:
+            if len(names) != len(mapping) or {p.name for p in tree.glob("*.dxil")} != names:
                 raise ValueError(f"Unexpected shader set: {tree}")
         for cpu, leaf in CPUS.items():
             print(f"Building {cpu}", flush=True)
@@ -54,7 +54,7 @@ def main():
             if f"RenoDX Musa {REV[:7]}".encode() not in data or f"larp: {leaf} needs".encode() not in data:
                 raise ValueError(f"Wrong runtime or CPU guard in {leaf}")
         files = {p.relative_to(tmp).as_posix(): p for p in folder.rglob("*") if p.is_file()}
-        if len(files) != 77:
+        if len(files) != 2 * len(mapping) + len(CPUS):
             raise ValueError("Unexpected package contents")
         archive = Path(tmp) / dest.name
         with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED, compresslevel=7) as z:

@@ -550,7 +550,7 @@ impl Shader {
                         larp_shader::emit::with_uldc_cs_s3_only(false, || larp_shader::emit::with_uldc_cs_s2_only(false, || {
                             larp_shader::emit::with_flat_table_uldc(false, || larp_shader::emit::with_promo_cbv_uldc(false, || larp_shader::emit::with_cs_single_root(false, || {
                                 if crate::renodx::active() {
-                                    // Preserve the console table ABI only for the 37 active replacements.
+                                    // Preserve the console table ABI only for the 173 active replacements.
                                     larp_shader::emit::with_e3_gfx_uldc_s3(false, || {
                                         larp_shader::emit::with_static_view_promo(false, || translate_with_overrides(&self.container, false))
                                     })
@@ -1108,9 +1108,9 @@ pub fn verify_musa(containers: &[Vec<u8>]) -> Result<(), String> {
         }
         constants += usize::from(crate::shader_replace::layer_constants(hash));
     }
-    if constants != 20 {return Err(format!("unexpected Musa bindings {constants}"));}
+    if constants != 156 {return Err(format!("unexpected Musa bindings {constants}"));}
     let v=crate::renodx::constants().map(f32::from_bits);
-    eprintln!("Musa verified: 37 replacements, {constants} settings buffers, peak {}, mode {}, heap {}", v[0],v[3],larp_shader::emit::view_heap_limit()+1);
+    eprintln!("Musa verified: 173 replacements, {constants} settings buffers, peak {}, mode {}, heap {}", v[0],v[3],larp_shader::emit::view_heap_limit()+1);
     Ok(())
 }
 

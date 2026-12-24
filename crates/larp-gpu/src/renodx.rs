@@ -146,7 +146,7 @@ fn gamut(p: [[f32; 2]; 3]) -> Matrix {
     matrices::from_xy(result).unwrap_or(BT2020)
 }
 
-// ShaderInjectData in Musa 04f5a17, b0 space50. F10 lists local exposure before effects.
+// ShaderInjectData in Musa b2844a6, b0 space50. F10 lists local exposure before effects.
 fn pack(v: [u16; 21], peak: f32, auto: Matrix) -> [u32; 32] {
     let mut out = [0f32; 32];
     for (i, dst) in [
@@ -173,11 +173,13 @@ fn pack(v: [u16; 21], peak: f32, auto: Matrix) -> [u32; 32] {
 }
 pub(crate) fn note_pass(hash: &str) {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-    static SEEN: AtomicU64 = AtomicU64::new(0);
+    const WORDS: usize = PROGRAMS.len().div_ceil(64);
+    static SEEN: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
     // Mark the first settings upload of each pass, not PSO creation.
     if let Some(i) = PROGRAMS.iter().position(|&(h, _)| hash == h) {
-        let bit = 1u64 << i;
-        if SEEN.load(Relaxed) & bit == 0 && SEEN.fetch_or(bit, Relaxed) & bit == 0 {
+        let seen = &SEEN[i / 64];
+        let bit = 1u64 << (i % 64);
+        if seen.load(Relaxed) & bit == 0 && seen.fetch_or(bit, Relaxed) & bit == 0 {
             tracing::info!(hash, "RenoDX Musa binding settings");
         }
     }

@@ -1,10 +1,16 @@
 # Musa's HDR mod for Larp More Better
 
-This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/04f5a171e48914b48ddf7682fccbcbc7ee46c187/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display & HDR** and supports Vanilla, Vanilla+, PhotopicDRT, PsychoV-37 and SDR. No ReShade installation is required.
+This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display** and supports Vanilla, Vanilla+, PhotopicDRT, PsychoV-37 and SDR. No ReShade installation is required.
 
-## Updating to 04f5a17
+## Updating to b2844a6
 
-Replace the engine and shaders together. The new 128-byte buffer contains a single RGB-to-XYZ matrix. Back up your INI first. PhotocurrentDRT is now PhotopicDRT. Flare retains the previous Deep Shadow setting. Highlights, Shadows and Contrast now scale linearly from 0 to 2 with 50 neutral.
+Replace all three executables and the complete `bin/musa-shaders` directory together. Back up your INI first. The same 21 settings and the 128-byte layout from 04f5a17 still apply. The update includes Musa's PhotopicDRT and PsychoV saturation adjustments and QuasiLog changes.
+
+## Footage shaders
+
+The [program map](../tools/renodx/programs.json) includes the original 37 entries and 136 additional PostFXFootage pixel shaders. These cover 27 blend modes in five texture layouts plus one entity-mask pass. LMB identifies the latter as `PS_PostFXFootage_Normal_TexSingleRGBA_UseEntityMask` (hash `46e2b7ce96f78e48`). Musa calls it `EPS_PostFXFootage_Normal_TexSingleRGBA_UseEntityMask`. The unmodified HLSL uses the mask when blending footage over the frame. The separate displacement and mask-writing passes are outside the upstream replacement set.
+
+The mapping uses LMB container hashes, not the source build's shader identifiers. 156 programs read the settings CBV at b0, space50. Each program ships in both descriptor heap variants.
 
 ## Build on Windows
 
@@ -12,11 +18,11 @@ Use the Rust toolchain pinned in this repository, Visual Studio C++ build tools,
 
 ```powershell
 git clone --branch gta6 https://github.com/mqhaji/renodx.git ../renodx-musa
-git -C ../renodx-musa checkout --detach 04f5a171e48914b48ddf7682fccbcbc7ee46c187
+git -C ../renodx-musa checkout --detach b2844a69828bf81fff7b5bd4cace16437ddb1847
 python tools/renodx/package.py ../renodx-musa ../packages
 ```
 
-The script verifies the reviewed revision and the shader buffer layout, compiles both descriptor heap variants in a temporary directory, builds the three CPU executables and verifies all 77 ZIP entries. It leaves the installation untouched. Use an empty output directory or move the previous ZIP before rebuilding the same revision.
+The script verifies the reviewed revision and the shader buffer layout, compiles both descriptor heap variants in a temporary directory, builds the three CPU executables and verifies all 349 ZIP entries. It leaves the installation untouched. Use an empty output directory or move the previous ZIP before rebuilding the same revision.
 
 For a new upstream revision, review changes to `addon.cpp`, `shared.h`, `gamut.hpp`, shader inputs and the program list first. Update the integration, tests, revision in `package.py` and the version logged by `shader_replace.rs` together. The script cannot infer changes in slider semantics or packing from shader names.
 
@@ -30,7 +36,7 @@ With the shader directory present, the runtime disables the stock HDR tone mappi
 
 ## Verify and update
 
-Check `logs/play.log.err` for `37 shader pairs loaded`. A `replacement accepted` entry confirms translation accepted a replacement. A `binding settings` entry marks the first settings upload attempt for a pass. Which passes run depends on the scene. The initial Windows test used an RTX 4080 SUPER. Other GPU vendors remain unverified.
+Check `logs/play.log.err` for `173 shader pairs loaded`. A `replacement accepted` entry confirms translation accepted a replacement. A `binding settings` entry marks the first settings upload attempt for a pass. Which passes run depends on the scene. The initial Windows test used an RTX 4080 SUPER. Other GPU vendors remain unverified.
 
 - Keep [programs.json](../tools/renodx/programs.json) and [renodx_programs.rs](../crates/larp-gpu/src/renodx_programs.rs) in sync when updating the shader set. The alternate composite hash `fc1d3a0b71275bae` has incompatible inputs and is excluded.
 - [renodx.rs](../crates/larp-gpu/src/renodx.rs) packs the shader constants at `b0, space50`. Check the field order against Musa's ShaderInjectData after updates.
