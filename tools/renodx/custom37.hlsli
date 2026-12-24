@@ -6,7 +6,7 @@
 namespace renodx {
 namespace tonemap {
 namespace psychov {
-float3 psychotm_custom37(float calibration_exposure,
+float3 psychotm_custom37(float calibration_exposure, float transition_ev,
     float3 bt709_linear_input,
     float peak_value = 1000.f / 203.f,
     float exposure = 1.f,
@@ -217,32 +217,27 @@ float3 psychotm_custom37(float calibration_exposure,
     float source_axis = aw0 + r12.x * aw1 + r12.y * aw2;
     float A = source_axis * sr0;
     float log_A = (A > 1e-30f && A < 1e30f) ? log2(A) : (log2(source_axis) + log2(sr0));
-    // Hermite in log luminance. At neutral grading the knots are .18 and .72.
-    float pivot_ev = log2(calibration_exposure);
-    float scene_ev = log_A - pivot_ev;
-    float bias37 = log2(anchor_power) - log2(1.f - anchor_power);
-    // h is shared by the calibrated and unit-cone branches. The sigmoid
-    // represents axis^h, so both log luminance and its slope divide by h.
-    float h37 = response_compression;
-    float2 powers37 = float2(input_exponent, contrast * h37 / (1.f - anchor_power));
-    float power37 = scene_ev >= 2.f ? powers37.y : powers37.x;
-    float latent = bias37 + power37 * log_A;
-    float e = exp2(-abs(latent));
-    float log_axis37 = (min(latent, 0.f) - log2(1.f + e)) / h37;
-    float gain = (power37 / h37) * (latent >= 0.f ? e : 1.f) / (1.f + e);
-    if (scene_ev > 0.f && scene_ev < 2.f) {
-      float2 q37 = bias37 + powers37 * float2(pivot_ev, pivot_ev + 2.f);
-      float2 log_power37 = min(q37, 0.f) - log2(1.f + exp2(-abs(q37)));
-      float2 y37 = log_power37 / h37;
-      float2 slopes37 = (powers37 / h37) * (1.f - exp2(log_power37));
-      float t37 = scene_ev * .5f;
-      float sec37 = (y37.y - y37.x) * .5f;
-      float c37 = 3.f * sec37 - 2.f * slopes37.x - slopes37.y;
-      float d37 = slopes37.x + slopes37.y - 2.f * sec37;
-      log_axis37 = y37.x + scene_ev * (slopes37.x + t37 * (c37 + t37 * d37));
-      // Chroma response uses the analytic derivative of the same cubic.
-      gain = slopes37.x + t37 * (2.f * c37 + 3.f * t37 * d37);
+    // Integrate the local cone exponent in stops above gray, keeping the
+    // calibrated response below gray. The derivative drives opponent gain.
+    float scene_ev = log_A - log2(calibration_exposure);
+    float drive37 = input_exponent * log_A;
+    float slope37 = input_exponent;
+    if (transition_ev > 0.f && scene_ev > 0.f) {
+      // Integrate the complementary quintic over the transition in stops.
+      // Its area stays at half the selected length beyond the end.
+      float t37 = saturate(scene_ev / max(transition_ev, 0.5f));
+      float t2 = t37 * t37;
+      float t3 = t2 * t37;
+      float blend37 = t3 * (10.f + t37 * (6.f * t37 - 15.f));
+      float area37 = transition_ev * (t37 - t2 * t2 * (2.5f + t37 * (t37 - 3.f)));
+      float delta37 = (cone_response_exponent - 1.f) * contrast / (1.f - anchor_power);
+      drive37 += delta37 * (area37 - scene_ev);
+      slope37 -= delta37 * blend37;
     }
+    float latent = log2(anchor_power) - log2(1.f - anchor_power) + drive37;
+    float e = exp2(-abs(latent));
+    float log_axis37 = min(latent, 0.f) - log2(1.f + e);
+    float gain = slope37 * (latent >= 0.f ? e : 1.f) / (1.f + e);
     float axis = exp2(log_axis37);
     if (gamut_compression != 0.f && (axis == 0.f || axis == 1.f)) {
       if (neutral_output) return float3(peak_value * axis, peak_value * axis, peak_value * axis);

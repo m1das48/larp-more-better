@@ -1,4 +1,4 @@
-const KEYS: [&str; 21] = [
+const KEYS: [&str; 25] = [
     "ToneMapPeakNits",
     "ToneMapGameNits",
     "ToneMapUINits",
@@ -20,13 +20,17 @@ const KEYS: [&str; 21] = [
     "FxLensFlareStrength",
     "FxDynamicGradientStrength",
     "FxVignetteStrength",
+    "PsychoVMatchExposure",
+    "PsychoVMatchBelow",
+    "PsychoVMatchAbove",
+    "PsychoVTransitionEV",
 ];
-const DEFAULTS: [u16; 21] = [
-    0, 155, 155, 2, 0, 100, 50, 50, 50, 50, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+const DEFAULTS: [u16; 25] = [
+    0, 155, 155, 2, 0, 100, 50, 50, 50, 50, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100, 1, 1, 0, 20,
 ];
-const MAX_INDEX: [u16; 21] = [
-    9953, 452, 452, 5, 2, 200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
-    100, 100,
+const MAX_INDEX: [u16; 25] = [
+    9953, 452, 452, 4, 2, 200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 1, 1, 1, 45,
 ];
 use std::io;
 use std::path::PathBuf;
@@ -40,7 +44,7 @@ fn file() -> PathBuf {
     directory().with_file_name("renodx-musa.ini")
 }
 
-fn parse(text: &str) -> [u16; 21] {
+fn parse(text: &str) -> [u16; 25] {
     let mut result = DEFAULTS;
     for line in text.lines() {
         let Some((key, val)) = line.split_once('=') else {
@@ -66,7 +70,9 @@ fn parse(text: &str) -> [u16; 21] {
             0 if v >= 48. => v - 47.,
             0 => continue,
             1 | 2 => v - 48.,
+            3 if v == 5. => 3., // Legacy custom37 selection
             5 => v * 100.,
+            24 => v * 10. - 5.,
             _ => v,
         };
         if (0.0..=f32::from(MAX_INDEX[i]) + 0.001).contains(&index) {
@@ -75,27 +81,18 @@ fn parse(text: &str) -> [u16; 21] {
     }
     result
 }
-fn values() -> &'static RwLock<[u16; 21]> {
-    static VALUES: OnceLock<RwLock<[u16; 21]>> = OnceLock::new();
+fn values() -> &'static RwLock<[u16; 25]> {
+    static VALUES: OnceLock<RwLock<[u16; 25]>> = OnceLock::new();
     VALUES.get_or_init(|| RwLock::new(parse(&std::fs::read_to_string(file()).unwrap_or_default())))
 }
-// F10 lists custom37 before SDR. Keep the existing INI and shader IDs.
-// Swapping the two indices works in both directions.
-fn menu_swap(i: usize, v: u16) -> u16 {
-    match (i, v) {
-        (3, 4) => 5,
-        (3, 5) => 4,
-        _ => v,
-    }
-}
 pub fn get(i: usize) -> u16 {
-    menu_swap(i, values().read().unwrap_or_else(|e| e.into_inner())[i])
+    values().read().unwrap_or_else(|e| e.into_inner())[i]
 }
 pub fn set(i: usize, v: u16) -> bool {
     if !active() || i >= KEYS.len() || v > MAX_INDEX[i] {
         return false;
     }
-    values().write().unwrap_or_else(|e| e.into_inner())[i] = menu_swap(i, v);
+    values().write().unwrap_or_else(|e| e.into_inner())[i] = v;
     true
 }
 fn display_value(i: usize, v: u16) -> f32 {
@@ -104,10 +101,11 @@ fn display_value(i: usize, v: u16) -> f32 {
         0 if v > 0 => n + 47.,
         1 | 2 => n + 48.,
         5 => n / 100.,
+        24 => (n + 5.) / 10.,
         _ => n,
     }
 }
-fn serialize(v: &[u16; 21]) -> String {
+fn serialize(v: &[u16; 25]) -> String {
     let mut s = String::from("[RenoDX]\n");
     for (i, key) in KEYS.iter().enumerate() {
         s.push_str(&format!("{key}={}\n", display_value(i, v[i])));
@@ -156,7 +154,7 @@ fn gamut(p: [[f32; 2]; 3]) -> Matrix {
 }
 
 // ShaderInjectData in Musa b2844a6, b0 space50. F10 lists local exposure before effects.
-fn pack(v: [u16; 21], peak: f32, auto: Matrix) -> [u32; 32] {
+fn pack(v: [u16; 25], peak: f32, auto: Matrix) -> [u32; 32] {
     let mut out = [0f32; 32];
     for (i, dst) in [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 14, 15, 16, 17,
@@ -178,6 +176,13 @@ fn pack(v: [u16; 21], peak: f32, auto: Matrix) -> [u32; 32] {
         _ => auto,
     };
     out[21..30].copy_from_slice(&matrix);
+    // Two spare floats in the existing 128-byte buffer.
+    if v[3] == 3 {
+        // The unified menu entry always runs custom37 in the existing shader pack.
+        out[3] = 5.;
+        out[30] = (v[21] | (v[22] << 1) | ((v[22] & v[23]) << 2)) as f32;
+        out[31] = display_value(24, v[24]);
+    }
     out.map(f32::to_bits)
 }
 pub(crate) fn note_pass(hash: &str) {
@@ -215,7 +220,7 @@ mod tests {
     use super::*;
     #[test]
     fn musa_round_trip() {
-        for settings in [DEFAULTS, MAX_INDEX, [0; 21]] {
+        for settings in [DEFAULTS, MAX_INDEX, [0; 25]] {
             assert_eq!(parse(&serialize(&settings)), settings);
         }
         assert_eq!(parse("ToneMapPeakNits=NaN\nToneMapGameNits=9999"), DEFAULTS);
@@ -257,6 +262,19 @@ mod tests {
 fn custom37_constants() {
     let v = parse("ToneMapType=5\nColorGradeSaturation=50");
     let values = pack(v, 450., BT2020).map(f32::from_bits);
+    assert_eq!(v[3], 3);
+    assert_eq!(v, parse("ToneMapType=3"));
     assert_eq!(values[3], 5.);
     assert_eq!(values[9], 1.);
+    assert_eq!(values[30..], [3., 2.5]);
+    for flags in 0..8 {
+        for step in 0..=45 {
+            let mut cfg = v;
+            cfg[21..].copy_from_slice(&[flags & 1, (flags >> 1) & 1, flags >> 2, step]);
+            assert_eq!(parse(&serialize(&cfg)), cfg);
+            let out = pack(cfg, 450., BT2020).map(f32::from_bits);
+            assert_eq!(out[30], (if flags & 2 == 0 {flags & 1} else {flags}) as f32);
+            assert_eq!(out[31], (step + 5) as f32 / 10.);
+        }
+    }
 }

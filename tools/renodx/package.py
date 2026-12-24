@@ -28,7 +28,7 @@ def main():
     if subprocess.check_output(git + ["status", "--porcelain", "--", "src/games/gta6", "src/shaders"]):
         parser.error("Use a clean shader source tree")
     out.mkdir(parents=True, exist_ok=True)
-    dest = out / f"LMB-0.8.1-Musa-HDR-{REV[:7]}-PsychoV-new-All-CPU.zip"
+    dest = out / f"LMB-0.8.1-Musa-HDR-{REV[:7]}-PsychoV-Smootherstep-All-CPU.zip"
     if dest.exists():
         parser.error(f"Already exists: {dest}")
     target = ROOT / "target"

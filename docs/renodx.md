@@ -1,20 +1,25 @@
 # Musa's HDR mod for Larp More Better
 
-This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6) into LMB v0.8.1. It adds 21 settings under **F10 → Display** and supports Vanilla, Vanilla+, PhotopicDRT, psychoV (Test37), psychoV (new) and SDR. No ReShade installation is required.
+This fork integrates [Musa's RenoDX shaders](https://github.com/mqhaji/renodx/tree/b2844a69828bf81fff7b5bd4cace16437ddb1847/src/games/gta6) into LMB v0.8.1. It adds 25 settings under **F10 → Display** and supports Vanilla, Vanilla+, PhotopicDRT, psychoV and SDR. No ReShade installation is required.
 
-## psychoV (new)
+## psychoV
 
-This fork adds an optional custom37 variant alongside Musa's original psychoV. Select it in **F10 → Display → RenoDX Tone Mapper**. The INI keeps SDR at 4 and assigns the new mode 5.
+Choose **F10 → Display → RenoDX Tone Mapper → psychoV**. Both previous PsychoV selections now load this configurable mode. Existing INI selections 3 and 5 map to 3 on save. SDR remains 4. The shader receives mode 5 for custom37.
 
-- Both calibration and rendering use automatic compression h. At 450 nits peak and 100 nits Game Brightness, h is approximately 1.323.
-- At neutral grading the curve uses Musa's calibrated exposure and cone exponent through scene gray (0.18). A cubic Hermite segment in log luminance connects it to a cone exponent of 1 at 0.72 (+2 EV). The derivative controls the color response through the transition.
-- Saturation 50 sets purity to 1 without the original ODT saturation multiplier.
+| Control | Default | Effect |
+| --- | --- | --- |
+| Match SDR Exposure | On | Match the SDR output brightness at a scene input of 0.18 before manual exposure adjustments. |
+| Match Tone Slope Before 0.18 | On | Calibrate the cone exponent to the SDR log slope at middle gray and use it below gray. |
+| Match Tone Slope After 0.18 | Off | Keep the calibrated exponent above middle gray when enabled. Requires the preceding control. |
+| Transition Length (EV) | 2.5 | Set the Smootherstep interval above gray from 0.5 to 5 EV in 0.1 EV steps. Available with Before on and After off. |
 
-[custom37.hlsli](../tools/renodx/custom37.hlsli) implements the variant. The [integration patch](../tools/renodx/custom37.patch) applies to a temporary copy during the build. The RenoDX checkout stays clean.
+At neutral grading the default transition starts at 0.18 and reaches a local cone response of 1 at about 1.018 (0.18 × 2^2.5). The shader integrates the quintic response in stops and uses its local value for the color response. With all three switches on, the calibrated exponent applies throughout the curve, as in Musa's original approach. Compression is fixed at 1 for both calibration and rendering. Saturation 50 sets purity to 1 without the original saturation multiplier.
 
-## Updating to b2844a6
+[custom37.hlsli](../tools/renodx/custom37.hlsli) implements the curve. The [integration patch](../tools/renodx/custom37.patch) applies to a temporary copy during the build. The RenoDX checkout stays clean.
 
-Replace all three executables and the complete `bin/musa-shaders` directory together. Back up your INI first. The same 21 settings and the 128-byte layout from 04f5a17 still apply. The update includes Musa's PhotopicDRT and PsychoV saturation adjustments and QuasiLog changes.
+## Updating
+
+Back up your INI first. Replace all three executables and the complete `bin/musa-shaders` directory together. The original 21 settings carry over. The new switches and transition length use two previously reserved floats in the existing 128-byte buffer. Saved settings override the defaults.
 
 ## Footage shaders
 

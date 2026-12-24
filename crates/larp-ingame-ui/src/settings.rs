@@ -306,9 +306,13 @@ pub enum SettingId {
     MusaFxLensFlareStrength,
     MusaFxDynamicGradientStrength,
     MusaFxVignetteStrength,
+    MusaMatchExposure,
+    MusaMatchBelow,
+    MusaMatchAbove,
+    MusaTransitionEV,
 }
 
-pub const SETTING_COUNT: usize = 224;
+pub const SETTING_COUNT: usize = 228;
 
 impl SettingId {
     pub const ALL: [SettingId; SETTING_COUNT] = [
@@ -536,6 +540,10 @@ impl SettingId {
         SettingId::MusaFxLensFlareStrength,
         SettingId::MusaFxDynamicGradientStrength,
         SettingId::MusaFxVignetteStrength,
+        SettingId::MusaMatchExposure,
+        SettingId::MusaMatchBelow,
+        SettingId::MusaMatchAbove,
+        SettingId::MusaTransitionEV,
     ];
 
     pub const fn index(self) -> usize {
@@ -586,7 +594,7 @@ impl SettingId {
 
     pub fn musa_index(self) -> Option<usize> {
         let index = self.index().checked_sub(Self::MusaToneMapPeakNits.index())?;
-        (index < 21).then_some(index)
+        (index < 25).then_some(index)
     }
 
     pub fn listed(self) -> bool {
@@ -3280,6 +3288,50 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         default: 100,
         blurb: ["Strength of darkening near the edges.", "100 keeps the original effect."],
     },
+    SettingSpec {
+        id: SettingId::MusaMatchExposure,
+        label: "RenoDX Match SDR Exposure",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Toggle,
+        options: &["Off", "On"],
+        default: 1,
+        blurb: ["Match SDR brightness at scene gray (0.18).", "The manual Exposure slider still applies."],
+    },
+    SettingSpec {
+        id: SettingId::MusaMatchBelow,
+        label: "RenoDX Match Tone Slope Before 0.18",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Toggle,
+        options: &["Off", "On"],
+        default: 1,
+        blurb: ["Match the SDR log slope at middle gray.", "Use the calibrated cone exponent below gray."],
+    },
+    SettingSpec {
+        id: SettingId::MusaMatchAbove,
+        label: "RenoDX Match Tone Slope After 0.18",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Toggle,
+        options: &["Off", "On"],
+        default: 0,
+        blurb: ["Keep the same cone exponent above gray.", "Off uses Smootherstep toward 1."],
+    },
+    SettingSpec {
+        id: SettingId::MusaTransitionEV,
+        label: "RenoDX Transition Length (EV)",
+        home: Tab::DisplayHdr,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: renodx_options::TRANSITION_EV,
+        default: 20,
+        blurb: ["Smootherstep length above 0.18 in stops.", "Cone Response reaches 1 at the end."],
+    },
 ];
 
 /// Returns `Some(reason)` when a row does not apply to the currently active upscaler
@@ -3303,10 +3355,13 @@ pub fn row_disabled_reason(settings: &Settings, id: SettingId) -> Option<&'stati
     if let Some(i) = id.musa_index() {
         let mode = settings.known(SettingId::MusaToneMapType).unwrap_or(2);
         return match i {
-            0 if mode == 5 => Some("HDR only"),
+            21..=24 if mode != 3 => Some("psychoV only"),
+            23 | 24 if settings.known(SettingId::MusaMatchBelow) != Some(1) => Some("Enable slope below gray"),
+            24 if settings.known(SettingId::MusaMatchAbove) == Some(1) => Some("Disable slope above gray"),
+            0 if mode == 4 => Some("HDR only"),
             0..=2 if mode == 0 => Some("Vanilla"),
             4 | 10 | 11 if mode != 2 => Some("PhotopicDRT only"),
-            6..=9 if !matches!(mode, 2 | 3 | 4) => Some("PhotopicDRT or PsychoV"),
+            6..=9 if !matches!(mode, 2 | 3) => Some("PhotopicDRT or PsychoV"),
             _ => None,
         };
     }
@@ -3506,11 +3561,20 @@ impl Rows {
         Self::for_view(tab, advanced, true)
     }
 
+    // Keep storage and shader indices stable while grouping the new controls.
+    fn display_order() -> impl Iterator<Item = &'static SettingSpec> {
+        let after = SettingId::MusaToneMapGamutTarget.index() + 1;
+        let first = SettingId::MusaMatchExposure.index();
+        let end = SettingId::MusaTransitionEV.index() + 1;
+        CATALOG[..after].iter().chain(&CATALOG[first..end])
+            .chain(&CATALOG[after..first]).chain(&CATALOG[end..])
+    }
+
     /// The rows a tab lists, with the raw engine rows only while Raw Engine Tweaks is on.
     pub fn for_view(tab: Tab, advanced: bool, raw: bool) -> Self {
         let mut ids = [SettingId::Upscaler; MAX_ROWS];
         let mut len = 0;
-        for s in &CATALOG {
+        for s in Self::display_order() {
             if s.home == tab && (advanced || !s.advanced) && s.id.listed() && (raw || !s.id.is_raw()) {
                 ids[len] = s.id;
                 len += 1;
@@ -3534,7 +3598,7 @@ impl Rows {
         };
         let mut ids = [SettingId::Upscaler; MAX_ROWS];
         let mut len = 0;
-        for s in &CATALOG {
+        for s in Self::display_order() {
             let labelled = !wanted.is_empty() && s.label.to_lowercase().contains(&wanted);
             let renodx = s.id.game_key().is_some_and(|key| {
                 key.starts_with("hdr_") && matches!(wanted.as_str(), "renodx" | "lut" | "grade")
@@ -3794,7 +3858,7 @@ mod tests {
         assert!(hidden.into_iter().all(|id| !id.listed()));
         let musa = Rows::for_tab(Tab::DisplayHdr, false);
         assert_eq!(musa.as_slice().iter().filter(|id| id.musa_index().is_some()).count(),
-            if renodx_config::active() {21} else {0});
+            if renodx_config::active() {25} else {0});
         for query in ["RR ray tracing blend", "rr_rt_blend"] {
             assert!(!Rows::search(query, true).as_slice().contains(&SettingId::RrRtBlend));
         }

@@ -19,21 +19,37 @@
      ToneMapConfig config;
      config.odt = use_sdr ? ODT_C9_48_NITS : ODT_VANILLA_PLUS;
      config.black = use_sdr ? 0.02f : 0.f;  // Vanilla+'s curve holds its own black
-@@ -295,6 +295,11 @@
-       pv.shadows = RENODX_TONE_MAP_SHADOWS;
+@@ -296,6 +296,27 @@
        pv.contrast = RENODX_TONE_MAP_CONTRAST;
        pv.saturation = PSYCHOV_SATURATION * (params.Float(PARAM_ODT_SATURATION) / ACES_ODT_SATURATION) * RENODX_TONE_MAP_SATURATION;
+       pv.cone_response_exponent = target_slope * (1.f - k) / (1.f - u_h);
 +      pv.custom_pivot = 0.f;
++      pv.transition_ev = 0.f;
 +      if (RENODX_TONE_MAP_TYPE == TONE_MAP_TYPE_CUSTOM37) {
-+        pv.custom_pivot = max(exposure_scale, 1e-20f);
++        // Flags and transition length occupy the last two floats in the existing cbuffer.
++        uint flags = (uint)shader_injection.padding_0;
++        bool match_gray = (flags & 1u) != 0u;
++        bool match_below = (flags & 2u) != 0u;
++        bool match_above = (flags & 4u) != 0u;
++        // Solve for h=1. With exposure matching off the pivot maps to anchor_out.
++        float k37 = pv.anchor_out / pv.peak;
++        float gray37 = match_gray ? target_y : pv.anchor_out;
++        float u37 = gray37 / pv.peak;
++        float a37 = match_below ? target_slope * (1.f - k37) / (1.f - u37) : 1.f;
++        pv.custom_pivot = match_gray
++            ? pow((gray37 / pv.anchor_out) * (1.f - k37) / (1.f - u37), (1.f - k37) / a37)
++            : 1.f;
++        pv.exposure = pv.custom_pivot * RENODX_TONE_MAP_EXPOSURE;
++        pv.cone_response_exponent = a37;
++        pv.transition_ev = match_below && !match_above ? clamp(shader_injection.padding_1, 0.5f, 5.f) : 0.f;
 +        pv.saturation = RENODX_TONE_MAP_SATURATION;
 +      }
-       pv.cone_response_exponent = target_slope * (1.f - k) / (1.f - u_h);
        config.psychov_config = pv;
      } else {
+       if (RENODX_TONE_MAP_EXPOSURE != 1.f) aces *= RENODX_TONE_MAP_EXPOSURE;
 --- a/tonemap/psychov.hlsli
 +++ b/tonemap/psychov.hlsli
-@@ -2,12 +2,14 @@
+@@ -2,12 +2,15 @@
  #define SRC_GAMES_GTA6_TONEMAP_PSYCHOV_HLSLI_
 
  #include "./psychov/test37.hlsli"
@@ -45,21 +61,22 @@
  namespace psychov {
  struct Config {
 +  float custom_pivot;
++  float transition_ev;
    float peak;
    float exposure;
    float highlights;
-@@ -20,6 +22,15 @@
+@@ -20,6 +23,15 @@
  };
 
  float3 ApplyToneMap(float3 bt709, Config config) {
 +  if (config.custom_pivot > 0.f) {
-+    return renodx::tonemap::psychov::psychotm_custom37(config.custom_pivot,
++    return renodx::tonemap::psychov::psychotm_custom37(config.custom_pivot, config.transition_ev,
 +      bt709, config.peak, config.exposure,
 +      config.highlights, config.shadows,
 +      max(config.contrast, 1e-4f), config.saturation,
 +      config.cone_response_exponent,
 +      config.anchor_in.xxx, config.anchor_out.xxx,
-+      1.f, 1, 0.f);  // Automatic compression for custom37 only.
++      1.f, 1, 1.f);  // Fixed compression matches calibration.
 +  }
    return renodx::tonemap::psychov::psychotm_test37(
        bt709, config.peak, config.exposure,

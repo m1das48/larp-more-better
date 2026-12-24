@@ -269,6 +269,10 @@ fn link(id: SettingId) -> Link {
         | SettingId::MusaFxLensFlareStrength
         | SettingId::MusaFxDynamicGradientStrength
         | SettingId::MusaFxVignetteStrength
+        | SettingId::MusaMatchExposure
+        | SettingId::MusaMatchBelow
+        | SettingId::MusaMatchAbove
+        | SettingId::MusaTransitionEV
         => Link::Session,
         SettingId::RawAmbientLightingQuality
         | SettingId::RawDesiredFps
